@@ -1,0 +1,43 @@
+brain:
+  worker_url: "https://ultron-brain.YOUR-SUBDOMAIN.workers.dev"
+  token_env: ROBOT_TOKEN        # environment variable holding the Worker's ROBOT_TOKEN
+  timeout_seconds: 30
+
+autonomy:
+  idle_after_seconds: 45        # how long it must be quiet before it may act on its own
+  idle_chance_per_check: 0.02   # checked twice a second; 0.02 = roughly once every 25 s after that
+
+debug:
+  show_thoughts: true           # print its private "thought" to the console
+
+voice:
+  rate: 140                     # slower = more menacing
+  # voice_id: ""                # pick one from pyttsx3's voice list
+
+ears:
+  phrase_time_limit: 8
+  # device_index: 1
+
+safety:
+  stop_words: ["emergency stop", "shut down now", "freeze"]
+  resume_words: ["resume", "all clear"]
+  estop_gpio_pin: null          # e.g. 17 for a Pi button to GND; null = no button
+  max_actions_per_minute: 30
+  step_seconds: 0.02            # movement step size; smaller = smoother
+  relax_after_seconds: 20       # go back to neutral after this long without moving
+
+body:
+  driver: mock                  # mock | pca9685 | serial
+  serial_port: /dev/ttyUSB0
+  serial_baud: 115200
+  # MEASURE YOUR OWN LIMITS. Start narrow, widen slowly, with the kill switch in hand.
+  # min/max/neutral are servo angles (0-180). max_speed is degrees per second.
+  joints:
+    head_pan:       {channel: 0, min: 45, max: 135, neutral: 90, max_speed: 60}
+    head_tilt:      {channel: 1, min: 70, max: 110, neutral: 90, max_speed: 40}
+    left_shoulder:  {channel: 2, min: 20, max: 120, neutral: 30, max_speed: 45}
+    left_elbow:     {channel: 3, min: 10, max: 120, neutral: 20, max_speed: 60}
+    left_wrist:     {channel: 4, min: 40, max: 140, neutral: 90, max_speed: 90}
+    right_shoulder: {channel: 5, min: 20, max: 120, neutral: 30, max_speed: 45}
+    right_elbow:    {channel: 6, min: 10, max: 120, neutral: 20, max_speed: 60}
+    right_wrist:    {channel: 7, min: 40, max: 140, neutral: 90, max_speed: 90}

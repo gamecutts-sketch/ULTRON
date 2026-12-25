@@ -1,0 +1,82 @@
+# ULTRON project: AXIOM, a robot AI
+
+The brain for a home-built humanoid robot. The in-character AI is **AXIOM**, an original persona: a cold, theatrical machine that is sure it's the next step in evolution. Change its name and personality in [`worker/src/persona.ts`](worker/src/persona.ts).
+
+```
+ microphone ──► robot/ (Python, on the robot) ──HTTPS──► worker/ (Cloudflare Worker) ──► Claude
+ speaker    ◄──   main loop, stop words        ◄──────   persona, memory (KV),
+ motors     ◄──   SAFETY GOVERNOR ◄── actions             action allowlist
+```
+
+## How it "thinks on its own"
+
+- **It reacts** to everything it hears.
+- **It acts unprompted.** After a quiet spell, the robot sends an `idle` event. The AI decides whether to say something, look around or stay still.
+- **It remembers.** Mood, recent moments and long-term facts (names, events) are stored in Cloudflare KV, so they survive restarts.
+- **It has an inner voice.** Each reply includes a private `thought`, printed on the console for you, never spoken.
+
+Under the hood this is a language model (Claude) called in a loop with memory. It's convincing, but it isn't conscious.
+
+## Safety: read this before powering motors
+
+There are three layers, and you need all three:
+
+1. **Hardware kill switch (you build this).** Put a big latching e-stop button in line with the **servo power supply**, not the computer's power. Pressing it must physically cut power to every motor. Keep it within reach whenever the body is powered.
+2. **Safety governor** ([`robot/safety.py`](robot/safety.py)). Every movement passes through it. It enforces per-joint angle limits and speed limits, rejects unknown actions, caps actions per minute and relaxes to neutral when idle. Saying a stop word ("emergency stop", "freeze", "shut down now") disables the motors locally. This works even if the internet or the Worker is down. An optional Pi GPIO button does the same.
+3. **Action allowlist** ([`worker/src/actions.ts`](worker/src/actions.ts)). The AI can only ask for `look`, `arm`, `eyes`, `gesture` and `pause`. It can't run code or control anything except this body.
+
+The Arduino bridge also has a dead-man timer: if commands stop for 2 seconds, the servos go limp.
+
+**Set your joint limits in [`robot/config.yaml`](robot/config.yaml) by measuring the real body.** Start with narrow ranges and slow speeds, then widen them gradually.
+
+## 1. Deploy the brain (Cloudflare Worker)
+
+Needs [Node.js](https://nodejs.org) 20+.
+
+```powershell
+cd worker
+npm install
+npx wrangler login
+npx wrangler kv namespace create MEMORY      # paste the printed id into wrangler.toml
+npx wrangler secret put ANTHROPIC_API_KEY    # from https://platform.claude.com
+npx wrangler secret put ROBOT_TOKEN          # make up a long random password
+npx wrangler deploy
+```
+
+`wrangler deploy` prints your Worker URL. If you already created a Worker in the dashboard, set `name` in `wrangler.toml` to its name so the deploy replaces it.
+
+**Model:** it uses `claude-opus-5-6` at `low` effort by default. To change it, edit `MODEL` and `EFFORT` in `wrangler.toml`. `claude-haiku-5-5` is much cheaper and faster but less in character. Claude Opus 5.6 requires your Anthropic org to allow 30-day data retention. **Refusal fallback** is on: if a request gets declined, the API retries it on a fallback model automatically.
+
+## 2. Run the robot
+
+Needs [Python](https://www.python.org) 3.10+.
+
+```powershell
+cd robot
+pip install -r requirements.txt
+$env:ROBOT_TOKEN = "the same token you gave the Worker"
+python test_safety.py          # checks the governor, no hardware needed
+python main.py --text          # type to it; motors are simulated
+python main.py                 # microphone + speaker + the driver set in config.yaml
+```
+
+Put your Worker URL in `robot/config.yaml` under `brain.worker_url`.
+
+### Hooking up the body
+
+Set `body.driver` in `config.yaml`:
+
+| Driver | Hardware |
+|---|---|
+| `mock` | No hardware; prints the moves |
+| `pca9685` | Raspberry Pi + PCA9685 servo board. Uncomment `adafruit-circuitpython-servokit` in requirements.txt |
+| `serial` | Arduino over USB. Flash [`robot/arduino/servo_bridge.ino`](robot/arduino/servo_bridge.ino) and uncomment `pyserial` |
+
+Map each joint to its servo channel and limits under `body.joints`. To add joints or gestures, edit `config.yaml`, `GESTURES` in `safety.py`, and the action list in `worker/src/actions.ts`.
+
+## Worker API
+
+All routes except `/health` need `Authorization: Bearer <ROBOT_TOKEN>`.
+
+- `POST /think` with `{"event": {"type": "heard"|"saw"|"idle"|"system", "text": "..."}, "body": {"estop": false}}` returns `{thought, say, mood, actions}`
+- `GET /memory` shows what it remembers. `DELETE /memory` wipes it.
