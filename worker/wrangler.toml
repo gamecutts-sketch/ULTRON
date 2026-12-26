@@ -1,4 +1,4 @@
-name = "ultron-brain"
+name = "ultron"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
@@ -7,11 +7,9 @@ compatibility_flags = ["nodejs_compat"]
 MODEL = "claude-opus-5-6"
 EFFORT = "low"
 
-# Create with: npx wrangler kv namespace create MEMORY
-# then paste the id it prints here.
 [[kv_namespaces]]
 binding = "MEMORY"
-id = "PASTE_KV_NAMESPACE_ID_HERE"
+id = "e1da67a6211b4a21b5e3056f1f5de4dd"
 
 # Secrets (never put these in this file):
 #   npx wrangler secret put ANTHROPIC_API_KEY

@@ -1,5 +1,5 @@
 brain:
-  worker_url: "https://ultron-brain.YOUR-SUBDOMAIN.workers.dev"
+  worker_url: "https://ultron.YOUR-SUBDOMAIN.workers.dev"
   token_env: ROBOT_TOKEN        # environment variable holding the Worker's ROBOT_TOKEN
   timeout_seconds: 30
 
