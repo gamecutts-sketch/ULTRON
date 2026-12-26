@@ -7,6 +7,9 @@
 
 from __future__ import annotations
 
+import threading
+import time
+
 
 class MockDriver:
     def __init__(self, cfg: dict):
@@ -62,9 +65,20 @@ class SerialDriver:
 
         self.port = serial.Serial(cfg.get("serial_port", "/dev/ttyUSB0"), cfg.get("serial_baud", 115200), timeout=1)
         self.enabled = False
+        self._write_lock = threading.Lock()
+        # The Arduino goes limp after 2 s of silence, so keep talking to it even
+        # when nothing is moving. If this program dies, the heartbeat dies too.
+        threading.Thread(target=self._heartbeat, daemon=True).start()
+
+    def _heartbeat(self):
+        while True:
+            time.sleep(0.5)
+            if self.enabled:
+                self._send("H")
 
     def _send(self, line: str):
-        self.port.write((line + "\n").encode())
+        with self._write_lock:
+            self.port.write((line + "\n").encode())
 
     def enable(self):
         self.enabled = True

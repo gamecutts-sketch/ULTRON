@@ -1,5 +1,5 @@
 // Arduino side of the "serial" driver. Commands, one per line:
-//   ON | OFF | S <channel> <angle 0-180> | E <rrggbb> <pattern>
+//   H (heartbeat) | ON | OFF | S <channel> <angle 0-180> | E <rrggbb> <pattern>
 // If no command arrives for 2 seconds, the servos detach (go limp): a
 // dead-man's switch in case the robot computer crashes or the cable comes out.
 #include <Servo.h>
