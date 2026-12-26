@@ -76,7 +76,9 @@ Map each joint to its servo channel and limits under `body.joints`. To add joint
 
 ## Worker API
 
-All routes except `/health` need `Authorization: Bearer <ROBOT_TOKEN>`.
+Open the Worker's address in a browser for the chat page (it asks for the `ROBOT_TOKEN`). "Act on its own" there sends a paid Claude request after each quiet minute, so it is off by default.
+
+All routes except `/` and `/health` need `Authorization: Bearer <ROBOT_TOKEN>`.
 
 - `POST /think` with `{"event": {"type": "heard"|"saw"|"idle"|"system", "text": "..."}, "body": {"estop": false}}` returns `{thought, say, mood, actions}`
 - `GET /memory` shows what it remembers. `DELETE /memory` wipes it.

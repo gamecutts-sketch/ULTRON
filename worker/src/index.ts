@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { PERSONA, AI_NAME } from "./persona";
 import { REPLY_SCHEMA, sanitizeActions, MOODS, type Action } from "./actions";
+import { PAGE } from "./page";
 
 export interface Env {
   ANTHROPIC_API_KEY: string; // secret: wrangler secret put ANTHROPIC_API_KEY
@@ -114,8 +115,18 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true, name: AI_NAME });
+    if (url.pathname === "/" && request.method === "GET") {
+      return new Response(PAGE, {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "content-security-policy":
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+          "referrer-policy": "no-referrer",
+        },
+      });
+    }
 
-    // Every other route needs the robot's token.
+    // Everything below needs the robot's token.
     const auth = request.headers.get("authorization") ?? "";
     if (!env.ROBOT_TOKEN || auth !== `Bearer ${env.ROBOT_TOKEN}`) return json({ error: "unauthorized" }, 401);
 
