@@ -20,7 +20,7 @@ interface ThinkRequest {
 interface Memory {
   mood: string;
   facts: string[]; // long-term
-  recent: { t: string; event: string; said: string }[]; // short-term
+  recent: { t: string; event: string; said: string; kind?: EventType; text?: string; mood?: string }[]; // short-term
 }
 
 const MAX_FACTS = 60;
@@ -79,9 +79,12 @@ async function think(req: ThinkRequest, env: Env) {
     messages: [{ role: "user", content: context }],
   } as any);
 
+  // For the dashboard's token and cost readout.
+  const meta = { model: response.model, usage: response.usage };
+
   if (response.stop_reason !== "end_turn") {
     // refusal, schema_enforcement_failed, max_tokens... stay quiet and still.
-    return { name: AI_NAME, thought: `(no reply: ${response.stop_reason})`, say: "", mood: memory.mood, actions: [] as Action[] };
+    return { name: AI_NAME, thought: `(no reply: ${response.stop_reason})`, say: "", mood: memory.mood, actions: [] as Action[], remembered: [] as string[], ...meta };
   }
 
   const text = response.content.find((b: any) => b.type === "text") as { text: string } | undefined;
@@ -89,7 +92,7 @@ async function think(req: ThinkRequest, env: Env) {
   try {
     parsed = JSON.parse(text?.text ?? "{}");
   } catch {
-    return { name: AI_NAME, thought: "(unparseable reply)", say: "", mood: memory.mood, actions: [] as Action[] };
+    return { name: AI_NAME, thought: "(unparseable reply)", say: "", mood: memory.mood, actions: [] as Action[], remembered: [] as string[], ...meta };
   }
 
   const say = typeof parsed.say === "string" ? parsed.say.slice(0, 600) : "";
@@ -104,11 +107,18 @@ async function think(req: ThinkRequest, env: Env) {
   memory.mood = mood;
   memory.facts = [...memory.facts, ...remember].slice(-MAX_FACTS);
   if (req.event.type !== "idle" || say) {
-    memory.recent = [...memory.recent, { t: new Date().toISOString(), event: describeEvent(req.event), said: say }].slice(-MAX_RECENT);
+    memory.recent = [...memory.recent, {
+      t: new Date().toISOString(),
+      event: describeEvent(req.event),
+      said: say,
+      kind: req.event.type,
+      text: (req.event.text ?? "").slice(0, 2000),
+      mood,
+    }].slice(-MAX_RECENT);
   }
   await env.MEMORY.put(MEMORY_KEY, JSON.stringify(memory));
 
-  return { name: AI_NAME, thought: String(parsed.thought ?? ""), say, mood, actions };
+  return { name: AI_NAME, thought: String(parsed.thought ?? ""), say, mood, actions, remembered: remember, ...meta };
 }
 
 export default {
@@ -142,6 +152,13 @@ export default {
       if (url.pathname === "/memory" && request.method === "DELETE") {
         await env.MEMORY.delete(MEMORY_KEY);
         return json({ ok: true });
+      }
+      if (url.pathname === "/memory/forget" && request.method === "POST") {
+        const { fact } = (await request.json()) as { fact?: string };
+        const memory = await loadMemory(env);
+        memory.facts = memory.facts.filter((f) => f !== fact);
+        await env.MEMORY.put(MEMORY_KEY, JSON.stringify(memory));
+        return json(memory);
       }
       return json({ error: "not found" }, 404);
     } catch (err) {
