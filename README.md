@@ -76,7 +76,7 @@ Map each joint to its servo channel and limits under `body.joints`. To add joint
 
 ## Worker API
 
-Open the Worker's address in a browser for the dashboard (it asks for the `ROBOT_TOKEN`). The grey control deck has a side menu that opens each panel, and editable shortcuts stored in your browser. Its body view is a simulation: the joint limits and speeds in `worker/src/page.ts` are copied from `robot/config.yaml`, so update both. "Hold still" there only stops the simulation, not a real robot. "Autonomy" sends a paid Claude request after each quiet minute, so it is off by default.
+Open the Worker's address in a browser for the dashboard (it asks for the `ROBOT_TOKEN`). The grey control deck has a side menu that opens each panel, and editable shortcuts stored in your browser. Its body view is a simulation: the joint limits and speeds in `worker/src/page.ts` are copied from `robot/config.yaml`, so update both. The weather panel sends the city you search for from your browser to [Open-Meteo](https://open-meteo.com) (free for non-commercial use), and a one-line summary goes to Claude with each message. "Hold still" there only stops the simulation, not a real robot. "Autonomy" sends a paid Claude request after each quiet minute, so it is off by default.
 
 All routes except `/` and `/health` need `Authorization: Bearer <ROBOT_TOKEN>`.
 

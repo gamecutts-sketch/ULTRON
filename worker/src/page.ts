@@ -172,6 +172,22 @@ export const PAGE = `<!DOCTYPE html>
   .open .bodygrid { flex: 1; gap: 24px; }
   .open .joint { grid-template-columns: 105px 1fr 40px; font-size: 14px; height: 32px; }
 
+  /* weather */
+  #weather { --cut: polygon(22px 0, calc(100% - 46px) 0, 100% 26px, 100% 100%, 0 100%, 0 22px); }
+  #weather .head { padding-left: 10px; padding-right: 30px; margin-bottom: 4px; }
+  #weather .row { display: flex; gap: 6px; } #weather .row input { flex: 1; min-width: 0; }
+  #matches { display: flex; flex-wrap: wrap; gap: 6px; } #matches:not(:empty) { margin-top: 8px; }
+  #matches button { white-space: normal; text-align: left; color: var(--text); }
+  .now { display: flex; align-items: center; gap: 9px; line-height: 1.3; }
+  .now .icon { width: 36px; height: 36px; }
+  #temp { font: 600 32px/1.1 var(--display); }
+  #days { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 12.5px; margin-top: 6px; }
+  #days .icon { margin: 1px auto; }
+  #credit { font-size: 11px; }
+  #weatherNote { margin: 4px 0 0; } #weatherNote:empty { display: none; }
+  .open .now .icon { width: 84px; height: 84px; } .open #temp { font-size: 68px; } .open .now { gap: 16px; font-size: 18px; margin: 14px 0; }
+  .open #feels, .open #days { font-size: 15px; } .open #days { margin: 26px 0; } .open #days .icon { width: 38px; height: 38px; margin: 8px auto; }
+
   /* thoughts and memory */
   .thought { padding-left: 11px; border-left: 2px solid var(--line); margin-bottom: 12px; overflow-wrap: anywhere; }
   .thought:first-child { border-color: var(--bright); }
@@ -200,6 +216,7 @@ export const PAGE = `<!DOCTYPE html>
   @media (max-height: 800px) and (min-width: 1101px) {
     .panel { padding: 12px 18px; } .joint { height: 18px; } #wave { height: 28px; }
     .gauge svg { width: 60px; }
+    #weather:not(.open) #days, #weather:not(.open) #feels { display: none; }
   }
   @media (max-width: 1100px) {
     .deck { display: flex; flex-direction: column; padding: 12px 12px 0; gap: 8px; }
@@ -237,6 +254,7 @@ export const PAGE = `<!DOCTYPE html>
     <button data-view="body" data-icon="body">Body</button>
     <button data-view="mind" data-icon="mind">Mind</button>
     <button data-view="memory" data-icon="memory">Memory</button>
+    <button data-view="weather" data-icon="weather">Weather</button>
     <button data-view="session" data-icon="session">Session</button>
   </nav>
 
@@ -297,6 +315,23 @@ export const PAGE = `<!DOCTYPE html>
 
   <div class="col">
     <div class="clock"><span class="sub" id="date"></span><span id="time"></span></div>
+    <section class="panel fit" id="weather">
+      <div class="head"><h2>Weather</h2><button class="small" id="placeEdit" hidden>Change city</button><button class="small close">Close</button></div>
+      <form id="placeForm">
+        <div class="row"><input id="city" aria-label="City" placeholder="Your city" maxlength="80" autocomplete="off" required><button>Set</button><button type="button" id="placeCancel" hidden>Cancel</button></div>
+        <div id="matches"></div>
+      </form>
+      <div id="weatherNow" hidden>
+        <div class="now">
+          <span id="skyIcon"></span><span id="temp"></span><button class="small" id="units"></button>
+          <div><div id="sky"></div><div class="sub" id="placeName"></div></div>
+        </div>
+        <div class="sub" id="feels"></div>
+        <div id="days"></div>
+        <a class="sub" id="credit" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>
+      </div>
+      <p class="sub" id="weatherNote" role="status"></p>
+    </section>
     <section class="panel fit" id="body">
       <div class="head"><h2>Body</h2><span class="sub">Simulated</span><button class="small close">Close</button></div>
       <div class="bodygrid">
@@ -407,6 +442,7 @@ export const PAGE = `<!DOCTYPE html>
     mind: "M12 4a8 8 0 108 8M12 8a4 4 0 104 4M12 12h.01M16 4l4 4M20 4l-4 4",
     memory: "M5 5h14v4H5zM5 10h14v4H5zM5 15h14v4H5zM8 7h.01M8 12h.01M8 17h.01", session: "M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6",
     voice: "M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11", auto: "M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 100 6 3 3 0 000-6",
+    weather: "M8 8a4 4 0 017-2.6M10 1.5v2M4 4l1.5 1.5M2 10h2M9 20h9a3.5 3.5 0 000-7 5 5 0 00-9.5 1A3 3 0 009 20z",
     hold: "M8 5v14M16 5v14", lock: "M6 11h12v9H6zM9 11V8a3 3 0 016 0v3", mic: "M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3M6 11a6 6 0 0012 0M12 17v4"
   };
   document.querySelectorAll("[data-icon]").forEach(function (b) {
@@ -788,7 +824,7 @@ export const PAGE = `<!DOCTYPE html>
     $("send").disabled = $("mic").disabled = true;
     setState("thinking");
     try {
-      var r = await api("/think", "POST", { event: { type: kind, text: text }, body: { estop: held } });
+      var r = await api("/think", "POST", { event: { type: kind, text: text }, body: { estop: held, weather: weatherLine() } });
       if (mine === session) {
         count(r, performance.now() - began);
         setMood(r.mood);
@@ -816,6 +852,7 @@ export const PAGE = `<!DOCTYPE html>
     sessionStorage.setItem(KEY, token);
     document.body.classList.remove("locked");
     $("login").hidden = true;
+    loadWeather();
     resetStats();
     facts = m.facts || [];
     showFacts(facts);
@@ -840,7 +877,7 @@ export const PAGE = `<!DOCTYPE html>
     session++; run++;
     token = "";
     sessionStorage.removeItem(KEY);
-    clearTimeout(idleTimer); clearTimeout(relaxTimer);
+    clearTimeout(idleTimer); clearTimeout(relaxTimer); clearTimeout(weatherTimer);
     if (window.speechSynthesis) speechSynthesis.cancel();
     if (rec) rec.abort();
     pressed("auto", false); setHold(false);
@@ -966,6 +1003,129 @@ export const PAGE = `<!DOCTYPE html>
       say("note", "Everything it remembered has been erased.");
     } catch (e) { if (mine === session) say("error", "Couldn't erase: " + e.message); }
   });
+
+  /* ---------- weather, straight from Open-Meteo ---------- */
+  var PLACE = "axiom_place", UNITS = "axiom_units", place = null, weather = null, weatherTimer = 0, weatherTurn = 0;
+  try { place = JSON.parse(localStorage.getItem(PLACE)); } catch (e) { place = null; }
+  if (!place || typeof place.lat !== "number" || typeof place.lon !== "number") place = null;
+  var metric = localStorage.getItem(UNITS) ? localStorage.getItem(UNITS) === "C" : navigator.language !== "en-US";
+  var CLOUD = "M7 18h10a4 4 0 000-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z", HIGH = "M7 14h10a3.5 3.5 0 000-7 5.5 5.5 0 00-10.5 1.5A3 3 0 007 14z";
+  var SKY = {
+    sun: "M12 8a4 4 0 100 8 4 4 0 000-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
+    moon: "M19 14.5A8 8 0 119.5 5a6.5 6.5 0 009.5 9.5z", cloud: CLOUD,
+    fog: HIGH + "M4 18h16M7 21h10", rain: HIGH + "M8 17l-1 4M12 17l-1 4M16 17l-1 4",
+    snow: HIGH + "M8 18h.01M12 18h.01M16 18h.01M10 21h.01M14 21h.01", storm: HIGH + "M13 15l-3 4h4l-3 4"
+  };
+  // WMO weather codes.
+  function sky(code, night) {
+    if (code === 0) return ["Clear", night ? "moon" : "sun"];
+    if (code === 1) return ["Mostly clear", night ? "moon" : "sun"];
+    if (code === 2) return ["Partly cloudy", "cloud"];
+    if (code === 3) return ["Overcast", "cloud"];
+    if (code === 45 || code === 48) return ["Fog", "fog"];
+    if (code >= 51 && code <= 57) return ["Drizzle", "rain"];
+    if (code >= 61 && code <= 67) return ["Rain", "rain"];
+    if (code >= 71 && code <= 77) return ["Snow", "snow"];
+    if (code >= 80 && code <= 82) return ["Rain showers", "rain"];
+    if (code === 85 || code === 86) return ["Snow showers", "snow"];
+    if (code >= 95) return ["Thunderstorm", "storm"];
+    return ["Unknown", "cloud"];
+  }
+  function skyIcon(name, parent) {
+    var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "icon"); s.setAttribute("aria-hidden", "true");
+    p.setAttribute("d", SKY[name]); s.appendChild(p); parent.appendChild(s);
+  }
+  function editPlace(on) {
+    $("placeForm").hidden = !on; $("weatherNow").hidden = on || !weather;
+    $("placeEdit").hidden = on || !place;
+    $("placeCancel").hidden = !place;
+    $("matches").textContent = "";
+  }
+  function weatherNote(text) { $("weatherNote").textContent = text; }
+  async function outside(url) {
+    var res = await fetch(url, { referrerPolicy: "no-referrer", credentials: "omit" });
+    if (!res.ok) throw new Error("the weather service returned error " + res.status);
+    return res.json();
+  }
+  async function loadWeather() {
+    clearTimeout(weatherTimer);
+    if (!place || !token) return;
+    var turn = ++weatherTurn, inMetric = metric;
+    try {
+      var d = await outside("https://api.open-meteo.com/v1/forecast?latitude=" + place.lat.toFixed(2) + "&longitude=" + place.lon.toFixed(2)
+        + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day"
+        + "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5"
+        + (inMetric ? "" : "&temperature_unit=fahrenheit&wind_speed_unit=mph"));
+      if (turn !== weatherTurn || !token) return;
+      weather = d; weather.metric = inMetric;
+      weatherNote("");
+      showWeather();
+    } catch (e) {
+      if (turn !== weatherTurn) return;
+      weatherNote((weather ? "Showing older weather. " : "") + "Couldn't update: " + e.message);
+    }
+    weatherTimer = setTimeout(loadWeather, 900000);
+  }
+  function showWeather() {
+    var now = weather.current, s = sky(now.weather_code, !now.is_day), day = weather.daily;
+    $("skyIcon").textContent = ""; skyIcon(s[1], $("skyIcon"));
+    $("temp").textContent = Math.round(now.temperature_2m) + "°";
+    $("units").textContent = weather.metric ? "C" : "F";
+    $("units").setAttribute("aria-label", "Switch to " + (weather.metric ? "Fahrenheit" : "Celsius"));
+    $("sky").textContent = s[0];
+    $("placeName").textContent = place.name;
+    $("feels").textContent = "Feels " + Math.round(now.apparent_temperature) + "°, wind " + Math.round(now.wind_speed_10m)
+      + (weather.metric ? " km/h" : " mph") + ", humidity " + Math.round(now.relative_humidity_2m) + "%";
+    $("days").textContent = "";
+    for (var i = 1; i < day.time.length; i++) {
+      var box = make("div", "", "", $("days")), w = sky(day.weather_code[i], false);
+      make("span", "sub", new Date(day.time[i] + "T12:00").toLocaleDateString([], { weekday: "short" }), box);
+      skyIcon(w[1], box);
+      make("span", "sr", w[0], box);
+      make("span", "", Math.round(day.temperature_2m_max[i]) + "° / " + Math.round(day.temperature_2m_min[i]) + "°", box);
+    }
+    editPlace(false);
+  }
+  // One line for the AI, sent along with each message.
+  function weatherLine() {
+    if (!weather || !place) return undefined;
+    var n = weather.current, u = weather.metric ? " C" : " F";
+    return place.name + ": " + sky(n.weather_code, !n.is_day)[0].toLowerCase() + ", " + Math.round(n.temperature_2m) + u
+      + ". Tomorrow: " + sky(weather.daily.weather_code[1], false)[0].toLowerCase() + ", high " + Math.round(weather.daily.temperature_2m_max[1]) + u + ".";
+  }
+  function choosePlace(r) {
+    place = { name: r.name, lat: r.latitude, lon: r.longitude };
+    localStorage.setItem(PLACE, JSON.stringify(place));
+    weather = null; $("city").value = "";
+    editPlace(false);
+    weatherNote("Loading weather...");
+    loadWeather();
+  }
+  $("placeForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var name = $("city").value.trim();
+    if (!name) return;
+    $("matches").textContent = ""; weatherNote("Searching...");
+    try {
+      var found = (await outside("https://geocoding-api.open-meteo.com/v1/search?count=4&format=json&language=en&name=" + encodeURIComponent(name))).results || [];
+      weatherNote(found.length ? "" : "No place found. Try just the city name.");
+      if (found.length === 1) return choosePlace(found[0]);
+      found.forEach(function (r) {
+        var b = make("button", "small", [r.name, r.admin1, r.country_code].filter(Boolean).join(", "), $("matches"));
+        b.type = "button";
+        b.addEventListener("click", function () { choosePlace(r); });
+      });
+    } catch (err) { weatherNote("Couldn't search: " + err.message); }
+  });
+  $("placeEdit").addEventListener("click", function () { weatherNote(""); editPlace(true); $("city").focus(); });
+  $("placeCancel").addEventListener("click", function () { weatherNote(""); editPlace(false); if (!weather) loadWeather(); });
+  $("units").addEventListener("click", function () {
+    metric = !weather.metric;
+    localStorage.setItem(UNITS, metric ? "C" : "F");
+    loadWeather();
+  });
+  editPlace(!place);
 
   /* ---------- microphone ---------- */
   var Rec = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;

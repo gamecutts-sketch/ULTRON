@@ -14,7 +14,7 @@ export interface Env {
 type EventType = "heard" | "saw" | "idle" | "system";
 interface ThinkRequest {
   event: { type: EventType; text?: string };
-  body?: { estop?: boolean; pose?: Record<string, number> };
+  body?: { estop?: boolean; pose?: Record<string, number>; weather?: string };
 }
 
 interface Memory {
@@ -57,6 +57,9 @@ async function think(req: ThinkRequest, env: Env) {
     `Current time: ${new Date().toISOString()}`,
     `Your current mood: ${memory.mood}`,
     req.body?.estop ? "EMERGENCY STOP IS ACTIVE. Your motors are disabled." : "",
+    typeof req.body?.weather === "string" && req.body.weather
+      ? `Weather where your makers are (background only, mention it rarely): ${req.body.weather.slice(0, 200)}`
+      : "",
     memory.facts.length ? `Things you remember:\n- ${memory.facts.join("\n- ")}` : "You remember nothing in particular yet.",
     memory.recent.length
       ? `Recent moments (oldest first):\n${memory.recent.map((r) => `- ${r.event} -> you said: "${r.said}"`).join("\n")}`
@@ -130,7 +133,7 @@ export default {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "content-security-policy":
-            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
           "referrer-policy": "no-referrer",
         },
       });
