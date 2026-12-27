@@ -8,6 +8,8 @@ export type ActionType = (typeof ACTION_TYPES)[number];
 
 export const GESTURES = ["nod", "head_tilt", "slow_shake", "open_hand", "point_forward", "rest"] as const;
 export const EYE_PATTERNS = ["steady", "pulse", "flicker", "off"] as const;
+// Dashboard panels it may open.
+export const PANELS = ["home", "chat", "tasks", "body", "mind", "memory", "weather", "session"] as const;
 export const MOODS = ["amused", "contemptuous", "curious", "brooding", "irritated", "intrigued", "calm"] as const;
 
 export interface Action {
@@ -27,7 +29,7 @@ export interface Action {
 export const REPLY_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["thought", "say", "mood", "actions", "remember"],
+  required: ["thought", "say", "mood", "actions", "remember", "search", "commands"],
   properties: {
     thought: { type: "string" },
     say: { type: "string" },
@@ -53,6 +55,22 @@ export const REPLY_SCHEMA = {
       },
     },
     remember: { type: "array", items: { type: "string" } },
+    search: { type: "string" },
+    commands: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["type"],
+        properties: {
+          type: { type: "string", enum: ["add_task", "complete_task", "remove_task", "show_panel"] },
+          text: { type: "string" },
+          due: { type: "string" },
+          id: { type: "string" },
+          panel: { type: "string", enum: [...PANELS] },
+        },
+      },
+    },
   },
 } as const;
 

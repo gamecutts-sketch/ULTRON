@@ -19,7 +19,7 @@ class BrainClient:
             raise SystemExit(f"Set the {cfg.get('token_env', 'ROBOT_TOKEN')} environment variable to the Worker's ROBOT_TOKEN.")
         self.session = requests.Session()
         self.session.headers["authorization"] = f"Bearer {token}"
-        self.timeout = cfg.get("timeout_seconds", 30)
+        self.timeout = cfg.get("timeout_seconds", 90)
 
     def think(self, kind: str, text: str, estop: bool, pose: dict) -> dict:
         try:

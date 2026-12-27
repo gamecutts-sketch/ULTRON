@@ -128,7 +128,8 @@ export const PAGE = `<!DOCTYPE html>
   #caption { max-width: 620px; max-height: 5.8em; overflow-y: auto; text-align: center; font-size: 18px; line-height: 1.42; margin: 0; padding: 0 12px; }
   #caption.error { font-size: 15px; }
   .strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-  #actions button { display: flex; align-items: center; gap: 7px; background: #24282bd9; }
+  #actions button { display: flex; align-items: center; gap: 7px; background: #24282bd9; padding-inline: 8px; }
+  #actions { gap: 5px; }
   #actions button[aria-pressed=true] { background: var(--text); border-color: var(--text); color: #15171a; }
   #actions #hold[aria-pressed=true] { background: var(--alarm); border-color: var(--alarm); }
   #links a, #links button {
@@ -188,6 +189,23 @@ export const PAGE = `<!DOCTYPE html>
   .open .now .icon { width: 84px; height: 84px; } .open #temp { font-size: 68px; } .open .now { gap: 16px; font-size: 18px; margin: 14px 0; }
   .open #feels, .open #days { font-size: 15px; } .open #days { margin: 26px 0; } .open #days .icon { width: 38px; height: 38px; margin: 8px auto; }
 
+  /* tasks */
+  #tasks { --cut: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px)); }
+  #session:not(.open) { display: none; }
+  #session.open { overflow-y: auto; }
+  #taskList { list-style: none; padding: 0; margin: 0; }
+  #taskList li { display: flex; gap: 9px; align-items: start; padding: 5px 0; }
+  #taskList label { flex: 1; min-width: 0; display: flex; gap: 9px; align-items: start; cursor: pointer; overflow-wrap: anywhere; }
+  #taskList input { accent-color: var(--text); width: 16px; height: 16px; margin: 3px 0 0; flex: none; }
+  #taskList .done { color: var(--muted); text-decoration: line-through; }
+  #taskList .late { color: var(--alarm); }
+  #taskForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; padding-left: 12px; }
+  #taskText { grid-column: 1 / -1; }
+  #taskDue { min-width: 0; font-size: 12.5px; }
+  .sources { font-size: 12.5px; margin-top: 7px; white-space: normal; color: var(--muted); }
+  .sources a { color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sources a:hover { color: var(--bright); }
+
   /* thoughts and memory */
   .thought { padding-left: 11px; border-left: 2px solid var(--line); margin-bottom: 12px; overflow-wrap: anywhere; }
   .thought:first-child { border-color: var(--bright); }
@@ -237,8 +255,9 @@ export const PAGE = `<!DOCTYPE html>
     .open .joint { height: 26px; }
   }
   @media (max-width: 560px) {
-    #actions { flex-wrap: nowrap; width: 100%; gap: 6px; }
+    #actions { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; gap: 6px; }
     #actions button { flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 0; font-size: 12px; }
+    #rail { gap: 0; } #rail button { font-size: 11px; }
     #composer { padding: 8px 26px; }
     .locked .core { max-height: 48vh; }
   }
@@ -251,6 +270,7 @@ export const PAGE = `<!DOCTYPE html>
   <nav id="rail" aria-label="Panels">
     <button data-view="home" data-icon="home" aria-current="true">Home</button>
     <button data-view="chat" data-icon="chat">Chat</button>
+    <button data-view="tasks" data-icon="tasks">Tasks</button>
     <button data-view="body" data-icon="body">Body</button>
     <button data-view="mind" data-icon="mind">Mind</button>
     <button data-view="memory" data-icon="memory">Memory</button>
@@ -262,6 +282,15 @@ export const PAGE = `<!DOCTYPE html>
     <section class="panel" id="chat">
       <div class="head"><h2>Chat</h2><button class="small close">Close</button></div>
       <div id="log" class="scroll"></div>
+    </section>
+    <section class="panel" id="tasks">
+      <div class="head"><h2>Tasks</h2><span class="sub" id="taskCount"></span><button class="small close">Close</button></div>
+      <ul id="taskList" class="scroll"></ul>
+      <form id="taskForm">
+        <input id="taskText" aria-label="New task" placeholder="Add a task" maxlength="200" autocomplete="off" required>
+        <input id="taskDue" type="datetime-local" aria-label="Remind me at (optional)" title="Remind me at (optional)">
+        <button>Add</button>
+      </form>
     </section>
     <section class="panel fit" id="session">
       <div class="head"><h2>Session</h2><button class="small close">Close</button></div>
@@ -299,6 +328,8 @@ export const PAGE = `<!DOCTYPE html>
     </form>
     <p id="caption"></p>
     <div class="strip" id="actions">
+      <button id="ears" data-icon="ears" aria-pressed="false" hidden title="Listens for its name. Your browser's speech service hears the microphone while this is on.">Hands-free</button>
+      <button id="brief" data-icon="brief">Briefing</button>
       <button id="voice" data-icon="voice" aria-pressed="false">Voice</button>
       <button id="auto" data-icon="auto" aria-pressed="false" title="Lets it act after each quiet minute. Every one is a paid Claude request.">Autonomy</button>
       <button id="hold" data-icon="hold" aria-pressed="false" title="Freezes the simulated body">Hold still</button>
@@ -381,6 +412,7 @@ export const PAGE = `<!DOCTYPE html>
   var PRICES = {
     "claude-opus-5-6": [4, 20, 0.2], "claude-opus-5-5": [4, 20, 0.2], "claude-sonnet-5-6": [2, 10, 0.1]
   };
+  var SEARCH_PRICE = 0.01; // dollars per web search
   // name: [min, max, neutral, degrees per second]
   var JOINTS = {
     head_pan: [45, 135, 90, 60], head_tilt: [70, 110, 90, 40],
@@ -443,6 +475,7 @@ export const PAGE = `<!DOCTYPE html>
     memory: "M5 5h14v4H5zM5 10h14v4H5zM5 15h14v4H5zM8 7h.01M8 12h.01M8 17h.01", session: "M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6",
     voice: "M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11", auto: "M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 100 6 3 3 0 000-6",
     weather: "M8 8a4 4 0 017-2.6M10 1.5v2M4 4l1.5 1.5M2 10h2M9 20h9a3.5 3.5 0 000-7 5 5 0 00-9.5 1A3 3 0 009 20z",
+    tasks: "M4 6l2 2 3-4M4 14l2 2 3-4M12 7h8M12 15h8M12 20h5", ears: "M4 11a8 8 0 0116 0v6M4 12v5h3v-5zM17 12v5h3v-5zM20 17a4 4 0 01-4 4h-3", brief: "M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3",
     hold: "M8 5v14M16 5v14", lock: "M6 11h12v9H6zM9 11V8a3 3 0 016 0v3", mic: "M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3M6 11a6 6 0 0012 0M12 17v4"
   };
   document.querySelectorAll("[data-icon]").forEach(function (b) {
@@ -727,6 +760,8 @@ export const PAGE = `<!DOCTYPE html>
     make("div", "", r.thought || "(nothing)", d);
     var moves = (r.actions || []).map(describe);
     if (moves.length) make("div", "moves", moves.join("; "), d);
+    if (r.searched) make("div", "moves", "Looked up: " + r.searched, d);
+    (r.did || []).forEach(function (x) { make("div", "moves", x, d); });
     (r.remembered || []).forEach(function (f) { make("div", "sub", "Saved to memory: " + f, d); });
     $("thoughts").prepend(d);
     while ($("thoughts").children.length > 40) $("thoughts").lastChild.remove();
@@ -774,17 +809,21 @@ export const PAGE = `<!DOCTYPE html>
     }).join("L") : "");
   }
   function count(r, ms) {
-    var u = r.usage || {}, p = PRICES[r.model];
-    var plain = u.input_tokens || 0, wrote = u.cache_creation_input_tokens || 0, read = u.cache_read_input_tokens || 0, out = u.output_tokens || 0;
-    stats.replies++; stats.ms = ms; stats.times = stats.times.concat(ms).slice(-20); stats.model = r.model || "";
-    stats.inTok += plain + wrote + read; stats.outTok += out;
-    if (p) stats.cost += (plain * p[0] + wrote * p[0] * 1.25 + read * p[2] + out * p[1]) / 1e6;
-    else stats.known = false;
+    stats.replies++; stats.ms = ms; stats.times = stats.times.concat(ms).slice(-20);
+    (r.calls || []).forEach(function (c) {
+      var u = c.usage || {}, p = PRICES[c.model];
+      var plain = u.input_tokens || 0, wrote = u.cache_creation_input_tokens || 0, read = u.cache_read_input_tokens || 0, out = u.output_tokens || 0;
+      stats.model = c.model || "";
+      stats.inTok += plain + wrote + read; stats.outTok += out;
+      if (p) stats.cost += (plain * p[0] + wrote * p[0] * 1.25 + read * p[2] + out * p[1]) / 1e6;
+      else stats.known = false;
+    });
+    stats.cost += (r.searches || 0) * SEARCH_PRICE;
     showStats();
   }
 
   /* ---------- speaking ---------- */
-  async function speak(text, mine) {
+  async function speak(text, mine, sources) {
     setState("speaking");
     $("announce").textContent = text;
     var d = say("ai", ""), spoken = Promise.resolve();
@@ -803,6 +842,15 @@ export const PAGE = `<!DOCTYPE html>
       if (i >= text.length) break;
       await sleep(30);
     }
+    if (mine === session && (sources || []).length) {
+      var from = make("div", "sources", "Sources", d);
+      sources.forEach(function (x) {
+        var url = safeUrl(x.url);
+        if (!url) return;
+        var a = make("a", "", x.title, from);
+        a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      });
+    }
     toEnd();
     await spoken;
   }
@@ -816,15 +864,26 @@ export const PAGE = `<!DOCTYPE html>
     }, IDLE_MS);
   }
 
+  function begin() {
+    busy = true;
+    clearTimeout(idleTimer);
+    if (ear) ear.abort(); // so it doesn't hear itself
+    $("send").disabled = $("mic").disabled = $("brief").disabled = true;
+  }
+  function finish(mine) {
+    busy = false;
+    $("send").disabled = $("mic").disabled = $("brief").disabled = false;
+    if (mine === session) { setState("idle"); scheduleIdle(); }
+    earOn();
+  }
+
   async function think(kind, text) {
     if (busy) return;
-    busy = true;
     var mine = session, began = performance.now();
-    clearTimeout(idleTimer);
-    $("send").disabled = $("mic").disabled = true;
+    begin();
     setState("thinking");
     try {
-      var r = await api("/think", "POST", { event: { type: kind, text: text }, body: { estop: held, weather: weatherLine() } });
+      var r = await api("/think", "POST", { event: { type: kind, text: text }, body: { estop: held, weather: weatherLine(), now: String(new Date()) } });
       if (mine === session) {
         count(r, performance.now() - began);
         setMood(r.mood);
@@ -832,8 +891,10 @@ export const PAGE = `<!DOCTYPE html>
         showGauges();
         addThought(r);
         if ((r.remembered || []).length) { facts = facts.concat(r.remembered).slice(-60); showFacts(facts); }
+        if (r.tasks) showTasks(r.tasks);
+        if (r.panel) setView(r.panel);
         if (!held) perform(r.actions || []);
-        if (r.say) await speak(r.say, mine);
+        if (r.say) await speak(r.say, mine, r.sources);
         else if (kind !== "idle") say("silent", "It stays silent.");
       }
     } catch (e) {
@@ -842,9 +903,7 @@ export const PAGE = `<!DOCTYPE html>
         else say("error", "No reply: " + e.message);
       }
     }
-    busy = false;
-    $("send").disabled = $("mic").disabled = false;
-    if (mine === session) { setState("idle"); scheduleIdle(); }
+    finish(mine);
   }
 
   /* ---------- lock and unlock ---------- */
@@ -854,6 +913,8 @@ export const PAGE = `<!DOCTYPE html>
     $("login").hidden = true;
     loadWeather();
     resetStats();
+    reminded = {};
+    showTasks(m.tasks);
     facts = m.facts || [];
     showFacts(facts);
     make("div", "note", "Its thoughts appear here after each reply.", $("thoughts"));
@@ -880,8 +941,10 @@ export const PAGE = `<!DOCTYPE html>
     clearTimeout(idleTimer); clearTimeout(relaxTimer); clearTimeout(weatherTimer);
     if (window.speechSynthesis) speechSynthesis.cancel();
     if (rec) rec.abort();
-    pressed("auto", false); setHold(false);
-    ["log", "thoughts", "facts", "announce", "caption"].forEach(function (id) { $(id).textContent = ""; });
+    pressed("auto", false); pressed("ears", false); setHold(false);
+    if (ear) ear.abort();
+    awakeUntil = 0; tasks = [];
+    ["log", "thoughts", "facts", "taskList", "announce", "caption"].forEach(function (id) { $(id).textContent = ""; });
     document.body.classList.add("locked");
     setView("home");
     $("login").hidden = false;
@@ -993,12 +1056,12 @@ export const PAGE = `<!DOCTYPE html>
     if (!pressed("voice") && window.speechSynthesis) speechSynthesis.cancel();
   });
   $("erase").addEventListener("click", async function () {
-    if (!confirm("Erase every memory and the saved conversation? This can't be undone.")) return;
+    if (!confirm("Erase every memory, task and the saved conversation? This can't be undone.")) return;
     var mine = session;
     try {
       await api("/memory", "DELETE");
       if (mine !== session) return;
-      facts = []; moments = 0; showFacts(facts);
+      facts = []; moments = 0; showFacts(facts); showTasks([]);
       $("log").textContent = "";
       say("note", "Everything it remembered has been erased.");
     } catch (e) { if (mine === session) say("error", "Couldn't erase: " + e.message); }
@@ -1135,6 +1198,7 @@ export const PAGE = `<!DOCTYPE html>
       if (rec) { rec.stop(); return; }
       if (busy) return;
       rec = new Rec();
+      if (ear) ear.abort();
       rec.lang = navigator.language || "en-US";
       rec.interimResults = true;
       rec.onresult = function (e) {
@@ -1150,12 +1214,123 @@ export const PAGE = `<!DOCTYPE html>
         if (state !== "listening") return;
         setState("idle");
         send();
+        earOn();
       };
       $("mic").classList.add("on"); $("mic").setAttribute("aria-label", "Stop listening");
       setState("listening");
       rec.start();
     });
   }
+
+  /* ---------- tasks and reminders ---------- */
+  var tasks = [], reminded = {};
+  function late(t) { return !t.done && t.due && Date.parse(t.due) <= Date.now(); }
+  function dueText(t) {
+    var d = new Date(t.due), today = d.toDateString() === new Date().toDateString();
+    return (today ? "Today" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }))
+      + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+  function showTasks(list) {
+    tasks = list || [];
+    var left = tasks.filter(function (t) { return !t.done; }).length;
+    $("taskCount").textContent = left ? left + " to do" : "All clear";
+    $("taskList").textContent = "";
+    if (!tasks.length) make("li", "note", "Nothing yet. Add one below, or tell AXIOM to remind you.", $("taskList"));
+    tasks.slice().sort(function (a, b) {
+      return a.done - b.done || (Date.parse(a.due) || 9e15) - (Date.parse(b.due) || 9e15);
+    }).forEach(function (t) {
+      var li = make("li", "", "", $("taskList")), label = make("label", "", "", li), box = make("input", "", "", label);
+      box.type = "checkbox"; box.checked = t.done;
+      var words = make("div", t.done ? "done" : "", t.text, label);
+      if (t.due) make("div", late(t) ? "sub late" : "sub", dueText(t), words);
+      box.addEventListener("change", function () { editTask({ op: box.checked ? "done" : "undo", id: t.id }); });
+      var b = make("button", "small", "Remove", li);
+      b.setAttribute("aria-label", "Remove: " + t.text);
+      b.addEventListener("click", function () { b.disabled = true; editTask({ op: "remove", id: t.id }); });
+    });
+  }
+  async function editTask(change) {
+    var mine = session;
+    try {
+      var r = await api("/tasks", "POST", change);
+      if (mine === session) showTasks(r.tasks);
+      return true;
+    } catch (e) {
+      if (mine === session) { showTasks(tasks); say("error", "Couldn't change the task: " + e.message); }
+    }
+  }
+  $("taskForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var text = $("taskText").value.trim(), due = $("taskDue").value;
+    if (text && await editTask({ op: "add", text: text, due: due ? new Date(due).toISOString() : "" })) $("taskForm").reset();
+  });
+  // Reminders are spoken here, without a Claude request, while the page is open.
+  async function remind() {
+    if (!token || busy || state !== "idle") return;
+    var due = tasks.filter(function (t) { return late(t) && !reminded[t.id]; });
+    if (!due.length) return;
+    due.forEach(function (t) { reminded[t.id] = true; });
+    showTasks(tasks);
+    var mine = session;
+    begin();
+    await speak("Reminder: " + due.map(function (t) { return t.text; }).join(". Also: ") + ".", mine);
+    finish(mine);
+  }
+  setInterval(remind, 5000);
+
+  /* ---------- hands-free: listens for its name ---------- */
+  var ear = null, awakeUntil = 0;
+  var NAMES = ["axiom", "axioms", "axium", "axion", "oxiom"];
+  function earOn() {
+    if (!Rec || !token || !pressed("ears") || ear || rec || busy) return;
+    var mine = new Rec();
+    ear = mine;
+    mine.lang = navigator.language || "en-US";
+    mine.continuous = true;
+    mine.onresult = function (e) {
+      for (var i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) hear(e.results[i][0].transcript.trim());
+    };
+    mine.onerror = function (e) {
+      if (e.error !== "not-allowed" && e.error !== "service-not-allowed" && e.error !== "audio-capture") return;
+      pressed("ears", false);
+      say("error", "Hands-free needs the microphone. Allow it for this site and try again.");
+    };
+    mine.onend = function () { if (ear === mine) ear = null; setTimeout(earOn, 500); };
+    try { mine.start(); } catch (e) { ear = null; }
+  }
+  function hear(text) {
+    if (busy || !text || !pressed("ears")) return;
+    var list = text.split(" "), at = list.findIndex(function (w) { return NAMES.indexOf(w.toLowerCase().replace(/[^a-z]/g, "")) >= 0; });
+    var order = at >= 0 ? list.slice(at + 1).join(" ") : Date.now() < awakeUntil ? text : "";
+    if (at < 0 && !order) return;
+    if (!order) {
+      awakeUntil = Date.now() + 8000;
+      setState("listening"); caption("I'm listening.");
+      setTimeout(function () {
+        if (state === "listening" && !rec && !busy && Date.now() >= awakeUntil) { setState("idle"); caption(""); }
+      }, 8100);
+      return;
+    }
+    awakeUntil = 0;
+    var plain = order.toLowerCase().replace(/[^a-z ]/g, "").trim();
+    if (plain === "freeze" || plain === "hold still") { setHold(true); setState("idle"); caption("Holding still."); return; }
+    sayYou(order);
+    think("heard", order);
+  }
+  if (Rec) {
+    $("ears").hidden = false;
+    $("ears").addEventListener("click", function () {
+      var on = !pressed("ears");
+      pressed("ears", on);
+      if (on) { pressed("voice", true); caption("Say AXIOM, then what you want."); earOn(); }
+      else if (ear) ear.abort();
+    });
+  }
+  $("brief").addEventListener("click", function () {
+    if (busy) return;
+    sayYou("Give me my briefing.");
+    think("heard", "Give me my briefing.");
+  });
 
   showLinks(); resetStats(); drawBody(); show(); redraw();
   requestAnimationFrame(frame);

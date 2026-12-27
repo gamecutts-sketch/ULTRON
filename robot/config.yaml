@@ -1,7 +1,7 @@
 brain:
   worker_url: "https://ultron.gamecutts.workers.dev"
   token_env: ROBOT_TOKEN        # environment variable holding the Worker's ROBOT_TOKEN
-  timeout_seconds: 30
+  timeout_seconds: 90
 
 autonomy:
   idle_after_seconds: 45        # how long it must be quiet before it may act on its own
