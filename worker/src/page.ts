@@ -5,6 +5,9 @@
 // The body view is a SIMULATION. JOINTS and GESTURES below mirror
 // robot/config.yaml and robot/safety.py; change them together.
 //
+// The theme is grey on purpose: the only colour is the eye, the mood light
+// and errors.
+//
 // This whole file is one template literal: no backticks, backslashes or
 // dollar-brace inside it.
 
@@ -17,196 +20,320 @@ export const PAGE = `<!DOCTYPE html>
 <style>
   :root {
     color-scheme: dark;
-    --bg: #111819; --raise: #1a2425; --line: #2e3d3e; --text: #e6e9e2;
-    --muted: #9dacaa; --copper: #dd9a63; --mood: #b9c9c3; --alarm: #f0957c;
+    --bg: #141618; --panel: #202326; --raise: #2c3034; --line: #596067; --edge: #8c949b;
+    --text: #eef0f1; --muted: #a9b0b6; --bright: #fff; --mood: #b9c9c3; --alarm: #f2a08c;
     --display: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body {
-    margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr);
-    background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+    margin: 0; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, "Segoe UI", sans-serif;
   }
+  #backdrop { position: fixed; inset: 0; width: 100%; height: 100%; }
   button, input {
     font: inherit; color: inherit; background: var(--raise);
-    border: 1px solid var(--line); border-radius: 4px; padding: 7px 13px;
+    border: 1px solid var(--line); border-radius: 3px; padding: 6px 12px;
   }
-  button { cursor: pointer; white-space: nowrap; }
-  button:hover:not(:disabled) { border-color: var(--mood); }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--bright); }
   button:disabled { opacity: .5; cursor: default; }
-  button[aria-pressed=true] { background: var(--mood); border-color: var(--mood); color: #101616; }
-  button.primary { background: var(--copper); border-color: var(--copper); color: #1b1109; font-weight: 600; }
-  :focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
+  svg.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
   h1, h2 { font-family: var(--display); font-weight: 600; margin: 0; }
-  h1 { font-size: 24px; }
   h2 { font-size: 17px; }
-  .sub { color: var(--muted); font-size: 13px; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 
-  header {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
-    padding: 10px 20px; border-bottom: 1px solid var(--line);
+  .deck {
+    position: relative; height: 100%; display: grid; gap: 14px; padding: 14px 16px 14px 0;
+    grid-template-columns: 88px minmax(280px, 340px) minmax(0, 1fr) minmax(290px, 350px);
   }
-  #state { font-family: var(--display); font-size: 17px; color: var(--mood); }
-  .controls { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 
-  .deck { display: grid; grid-template-columns: 300px minmax(0, 1fr) 330px; min-height: 0; }
-  .side { overflow-y: auto; padding: 18px 20px; }
-  #body { border-right: 1px solid var(--line); }
-  #mind { border-left: 1px solid var(--line); }
-  .side section + section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
-  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  /* side menu */
+  #rail { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 0 10px; }
+  #rail button {
+    display: grid; justify-items: center; gap: 3px; padding: 9px 2px; font-size: 12px;
+    background: none; border: 0; color: var(--muted); position: relative;
+  }
+  #rail button:hover { color: var(--bright); }
+  #rail button[aria-current=true] { color: var(--bright); }
+  #rail button[aria-current=true]::before {
+    content: ""; position: absolute; left: -10px; top: 20%; bottom: 20%; width: 3px;
+    background: var(--bright); box-shadow: 0 0 12px var(--bright);
+  }
 
-  /* body */
-  #rig { display: block; width: 100%; height: auto; margin: 4px 0; }
-  #rig .frame { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-  #rig .limb { fill: none; stroke: var(--copper); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
-  #rig .pivot { fill: var(--bg); stroke: var(--copper); stroke-width: 2; }
-  #rig .plate { fill: var(--raise); stroke: var(--muted); stroke-width: 2; }
-  #eye.pulse { animation: pulse 1.8s ease-in-out infinite; }
-  #eye.flicker { animation: pulse .7s steps(3) infinite; }
-  #eye.off { fill: #344 !important; }
-  @keyframes pulse { 50% { opacity: .35; } }
-  .joint { display: grid; grid-template-columns: 104px 1fr 38px; align-items: center; gap: 8px; font-size: 13px; height: 23px; }
-  .joint span { color: var(--muted); }
-  .joint b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
-  .track { height: 2px; background: var(--line); position: relative; }
-  .track i { position: absolute; top: -4px; width: 3px; height: 10px; margin-left: -1px; background: var(--text); }
-  .joint.limit i { background: var(--alarm); }
-  .joint.limit b { color: var(--alarm); }
-  #hold { width: 100%; margin-top: 12px; }
-  #hold[aria-pressed=true] { background: var(--alarm); border-color: var(--alarm); }
+  /* angled panels: the outer shape is the edge, ::before is the face */
+  .panel {
+    position: relative; isolation: isolate; padding: 16px 20px; min-height: 0;
+    display: flex; flex-direction: column; flex: 1 1 0;
+    clip-path: var(--cut); background: linear-gradient(150deg, var(--edge), #42484d 45%, var(--line));
+  }
+  .panel::before {
+    content: ""; position: absolute; inset: 1.5px; z-index: -1; clip-path: var(--cut);
+    background: linear-gradient(165deg, #2a2e32, var(--panel) 38%, #191b1e);
+  }
+  .panel.fit { flex: none; }
+  #chat { --cut: polygon(0 0, calc(100% - 46px) 0, 100% 26px, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%); flex-grow: 2; }
+  #session { --cut: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px)); }
+  #body { --cut: polygon(46px 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 22px), 0 26px); }
+  #mind { --cut: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px); }
+  #memory { --cut: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 46px 100%, 0 calc(100% - 26px)); }
+  #body .head, #mind .head { padding-left: 14px; }
+  .scroll { overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 
-  /* centre */
-  #talk { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
-  .core { display: grid; place-items: center; padding: 8px 0 0; }
-  #core { width: min(270px, 32vh); aspect-ratio: 1; display: block; }
-  #log { overflow-y: auto; padding: 12px 24px; }
-  #log > div { max-width: 700px; margin: 0 auto 18px; overflow-wrap: anywhere; }
-  .you p { margin: 0 0 0 auto; width: fit-content; max-width: 82%; background: var(--raise); padding: 7px 13px; border-radius: 4px; }
-  .ai { font-size: 19px; line-height: 1.45; white-space: pre-wrap; }
-  .past { opacity: .72; }
-  .silent, .note { color: var(--muted); font-size: 14px; }
-  .error { color: var(--alarm); font-size: 14px; }
-  form.row { display: flex; gap: 8px; width: 100%; max-width: 748px; margin: 0 auto; padding: 12px 24px 16px; }
-  .row input { flex: 1; min-width: 0; }
-  #mic.on { background: var(--mood); color: #101616; }
+  /* an opened panel covers the centre */
+  .panel.open {
+    position: absolute; z-index: 2; top: 14px; bottom: 90px; padding: 24px 30px;
+    left: calc(116px + clamp(280px, 24vw, 340px)); right: calc(30px + clamp(290px, 24vw, 350px));
+  }
+  body:not([data-view=home]) :is(#links, #actions, #caption) { visibility: hidden; }
+  .close { display: none; }
+  .open .close { display: block; }
 
-  /* mind */
-  #thoughts { margin-top: 10px; }
-  .thought { padding-left: 12px; border-left: 2px solid var(--tone, var(--line)); margin-bottom: 14px; overflow-wrap: anywhere; }
-  .moves { color: var(--copper); font-size: 13px; }
-  #facts { list-style: none; padding: 0; margin: 10px 0 12px; }
-  #facts li { display: flex; gap: 8px; align-items: start; justify-content: space-between; padding: 6px 0; overflow-wrap: anywhere; }
-  #facts li span { min-width: 0; }
-  .small { font-size: 13px; padding: 2px 8px; color: var(--muted); }
-  dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0 0; }
+  /* chat */
+  #log > div { margin: 0 0 14px; overflow-wrap: anywhere; }
+  .you p { margin: 0 0 0 auto; width: fit-content; max-width: 88%; background: var(--raise); padding: 6px 11px; border-radius: 3px; }
+  .ai { font-size: 15px; white-space: pre-wrap; padding-left: 11px; border-left: 2px solid var(--edge); }
+  .past { opacity: .75; }
+  .silent, .note { color: var(--muted); font-size: 13px; }
+  .error { color: var(--alarm); }
+  .open #log { font-size: 16px; } .open .ai { font-size: 18px; }
+
+  /* session */
+  .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; }
+  .gauge svg { width: 74px; display: block; margin: 0 auto 2px; }
+  .gauge circle { fill: none; stroke: var(--raise); stroke-width: 5; }
+  .gauge .fill { stroke: var(--text); transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset .5s; }
+  .gauge text { fill: var(--text); font: 600 17px var(--display); text-anchor: middle; }
+  #spark { width: 100%; height: 34px; display: block; margin: 2px 0 6px; }
+  #spark path { fill: none; stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 8px 0 0; }
   dt { color: var(--muted); }
   dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
-  /* locked */
-  #login { padding: 0 24px; max-width: 480px; width: 100%; margin: 0 auto; }
-  #login .row { padding: 0; display: flex; gap: 8px; }
-  .locked .deck { grid-template-columns: 1fr; }
-  .locked .side, .locked .controls, .locked #log, .locked #composer, .locked #tabs { display: none; }
-  .locked #talk { grid-template-rows: auto auto; align-content: center; gap: 20px; }
-  .locked #core { width: min(400px, 48vh, 86vw); }
+  /* centre */
+  #home { display: flex; flex-direction: column; align-items: center; min-height: 0; min-width: 0; gap: 8px; }
+  .top { width: 100%; text-align: center; padding-top: 4px; }
+  h1 { font-size: 27px; line-height: 1.2; }
+  #state { color: var(--muted); font-size: 15px; }
+  #state::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px;
+    background: var(--mood); box-shadow: 0 0 10px var(--mood);
+  }
+  #wave { width: min(340px, 80%); height: 38px; display: block; margin: 4px auto 0; }
+  .core { flex: 1; min-height: 150px; width: 100%; position: relative; }
+  #core { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #caption { max-width: 620px; max-height: 5.8em; overflow-y: auto; text-align: center; font-size: 18px; line-height: 1.42; margin: 0; padding: 0 12px; }
+  #caption.error { font-size: 15px; }
+  .strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  #actions button { display: flex; align-items: center; gap: 7px; background: #24282bd9; }
+  #actions button[aria-pressed=true] { background: var(--text); border-color: var(--text); color: #15171a; }
+  #actions #hold[aria-pressed=true] { background: var(--alarm); border-color: var(--alarm); }
+  #links a, #links button {
+    display: flex; align-items: center; gap: 7px; color: var(--muted); text-decoration: none; background: none; border: 0; padding: 4px 6px; border-radius: 3px;
+  }
+  #links a:hover, #links button:hover { color: var(--bright); }
+  .tile { display: grid; place-items: center; width: 24px; height: 24px; background: var(--raise); border: 1px solid var(--line); border-radius: 3px; font: 600 14px var(--display); color: var(--text); }
+  #composer {
+    --cut: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+    position: relative; isolation: isolate; width: 100%; max-width: 680px; display: flex; align-items: center; gap: 8px;
+    padding: 9px 34px; margin-top: 4px; clip-path: var(--cut); background: var(--edge);
+  }
+  #composer::before { content: ""; position: absolute; inset: 1.5px; z-index: -1; clip-path: var(--cut); background: #1d2023; }
+  #composer input { flex: 1; min-width: 0; background: none; border: 0; font-size: 16px; padding: 8px 4px; }
+  #composer input:focus { outline: none; }
+  #composer:focus-within { background: var(--bright); }
+  #composer button { padding: 8px 10px; }
+  #mic.on { background: var(--text); color: #15171a; }
+  #send, #unlock, #saveLink { background: var(--text); border-color: var(--text); color: #15171a; font-weight: 600; }
 
-  #tabs { display: none; }
+  /* clock and body */
+  .clock { display: flex; align-items: baseline; justify-content: flex-end; gap: 12px; padding: 0 4px; }
+  #time { font: 600 30px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+  .bodygrid { display: grid; grid-template-columns: 42% 1fr; gap: 10px; align-items: center; }
+  #rig { display: block; width: 100%; height: auto; }
+  #rig .frame { fill: none; stroke: #8f979d; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  #rig .limb { fill: none; stroke: #e4e8ea; stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
+  #rig .pivot { fill: var(--panel); stroke: #e4e8ea; stroke-width: 2; }
+  #rig .plate { fill: var(--raise); stroke: #c2c8cc; stroke-width: 2.5; }
+  #eye.pulse { animation: pulse 1.8s ease-in-out infinite; }
+  #eye.flicker { animation: pulse .7s steps(3) infinite; }
+  #eye.off { fill: #3a3f43 !important; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .joint { display: grid; grid-template-columns: 82px 1fr 32px; align-items: center; gap: 6px; font-size: 12px; height: 20px; }
+  .joint span { color: var(--muted); white-space: nowrap; }
+  .joint b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+  .track { height: 2px; background: var(--line); position: relative; }
+  .track i { position: absolute; top: -4px; width: 3px; height: 10px; margin-left: -1px; background: var(--bright); }
+  .joint.limit i { background: var(--alarm); }
+  .joint.limit b { color: var(--alarm); }
+  .open .bodygrid { flex: 1; gap: 24px; }
+  .open .joint { grid-template-columns: 105px 1fr 40px; font-size: 14px; height: 32px; }
+
+  /* thoughts and memory */
+  .thought { padding-left: 11px; border-left: 2px solid var(--line); margin-bottom: 12px; overflow-wrap: anywhere; }
+  .thought:first-child { border-color: var(--bright); }
+  .moves { color: var(--muted); font-size: 12.5px; }
+  #facts { list-style: none; padding: 0; margin: 0; }
+  #facts li { display: flex; gap: 8px; align-items: start; justify-content: space-between; padding: 5px 0; overflow-wrap: anywhere; }
+  #facts li span { min-width: 0; }
+  .small { font-size: 12.5px; padding: 2px 8px; color: var(--muted); white-space: nowrap; }
+  #erase { align-self: flex-end; margin-top: 8px; }
+
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--edge); border-radius: 3px; width: min(380px, 90vw); padding: 22px; }
+  dialog::backdrop { background: #000a; }
+  dialog label { display: block; margin: 12px 0; } dialog input { width: 100%; margin-top: 4px; }
+  dialog ul { list-style: none; padding: 0; margin: 14px 0; }
+  dialog li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+
+  /* locked */
+  #login { width: 100%; max-width: 460px; padding: 0 20px 8vh; text-align: center; }
+  #login .row { display: flex; gap: 8px; }
+  #login input { flex: 1; min-width: 0; }
+  .locked .deck { grid-template-columns: 1fr; padding: 14px; }
+  .locked #rail, .locked .col, .locked #actions, .locked #links, .locked #composer, .locked #caption, .locked #wave { display: none; }
+  .locked .core { max-height: 60vh; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-  @media (max-width: 1080px) {
-    body { grid-template-rows: auto auto minmax(0, 1fr); }
-    body.locked { grid-template-rows: auto minmax(0, 1fr); }
-    #tabs { display: flex; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
-    #tabs button { flex: 1; }
-    .deck { grid-template-columns: minmax(0, 1fr); }
-    .deck > * { display: none; border: 0 !important; }
-    body:not([data-tab=talk]) #talk { display: none; }
-    body[data-tab=body] #body, body[data-tab=mind] #mind { display: block; width: 100%; max-width: 560px; margin: 0 auto; }
-    #core { width: min(170px, 24vh); }
-    #log { padding: 12px 16px; }
-    form.row { padding: 10px 16px 14px; }
+  @media (max-height: 800px) and (min-width: 1101px) {
+    .panel { padding: 12px 18px; } .joint { height: 18px; } #wave { height: 28px; }
+    .gauge svg { width: 60px; }
+  }
+  @media (max-width: 1100px) {
+    .deck { display: flex; flex-direction: column; padding: 12px 12px 0; gap: 8px; }
+    .col { display: contents; }
+    .panel, .clock { display: none; }
+    .panel.open { display: flex; position: relative; inset: auto; flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 18px 20px; }
+    .close { display: none !important; }
+    #home { flex: 1; }
+    body:not([data-view=home]):not([data-view=chat]) #home { display: none; }
+    body[data-view=chat] #home { flex: none; order: 3; }
+    body[data-view=chat] #home > :not(#composer) { display: none; }
+    #rail { order: 4; flex-direction: row; padding: 0; border-top: 1px solid var(--line); }
+    #rail button { flex: 1; min-width: 0; padding: 8px 0 10px; }
+    #rail button[aria-current=true]::before { left: 25%; right: 25%; top: -1px; bottom: auto; width: auto; height: 3px; }
+    #caption { font-size: 17px; }
+    .open .bodygrid { grid-template-columns: 1fr; align-content: start; overflow-y: auto; }
+    .open #rig { max-height: 36vh; }
+    .open .joint { height: 26px; }
   }
   @media (max-width: 560px) {
-    header { padding: 10px 16px; }
-    .controls { margin-left: 0; width: 100%; }
-    .controls button { flex: 1; padding: 7px 6px; }
+    #actions { flex-wrap: nowrap; width: 100%; gap: 6px; }
+    #actions button { flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 0; font-size: 12px; }
+    #composer { padding: 8px 26px; }
+    .locked .core { max-height: 48vh; }
   }
-  @media (prefers-reduced-motion: reduce) { #eye { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { #eye { animation: none !important; } .gauge .fill { transition: none; } }
 </style>
 </head>
-<body class="locked" data-tab="talk">
-<header>
-  <h1>AXIOM</h1>
-  <span id="state">Locked</span>
-  <div class="controls">
-    <button id="voice" aria-pressed="false">Voice</button>
-    <button id="auto" aria-pressed="false" title="Lets it act after each quiet minute. Every one is a paid Claude request.">Autonomy</button>
-    <button id="lock">Lock</button>
-  </div>
-</header>
-<nav id="tabs" aria-label="Panels">
-  <button data-go="talk" aria-pressed="true">Talk</button>
-  <button data-go="body" aria-pressed="false">Body</button>
-  <button data-go="mind" aria-pressed="false">Mind</button>
-</nav>
+<body class="locked" data-view="home">
+<canvas id="backdrop" aria-hidden="true"></canvas>
 <div class="deck">
-  <aside class="side" id="body">
-    <section>
-      <div class="head"><h2>Body</h2><span class="sub">Simulated, front view</span></div>
-      <svg id="rig" viewBox="0 0 320 262" role="img" aria-label="Simulated robot body showing its current pose">
-        <path class="frame" d="M160 70V88M120 96H200M120 96L138 196H182L200 96M126 122H194M131 148H189M135 172H185M138 196L128 252M182 196L192 252"/>
-        <path class="limb" id="armR"/><path class="limb" id="armL"/>
-        <g id="pivots"></g>
-        <g id="head">
-          <path class="plate" d="M141 14H179L186 28V56L174 72H146L134 56V28Z"/>
-          <g id="face"><circle class="frame" cx="160" cy="40" r="13"/><circle id="eye" cx="160" cy="40" r="6" fill="#dd9a63"/></g>
-        </g>
-      </svg>
-      <div id="joints"></div>
-      <button id="hold" aria-pressed="false">Hold still</button>
+  <nav id="rail" aria-label="Panels">
+    <button data-view="home" data-icon="home" aria-current="true">Home</button>
+    <button data-view="chat" data-icon="chat">Chat</button>
+    <button data-view="body" data-icon="body">Body</button>
+    <button data-view="mind" data-icon="mind">Mind</button>
+    <button data-view="memory" data-icon="memory">Memory</button>
+    <button data-view="session" data-icon="session">Session</button>
+  </nav>
+
+  <div class="col">
+    <section class="panel" id="chat">
+      <div class="head"><h2>Chat</h2><button class="small close">Close</button></div>
+      <div id="log" class="scroll"></div>
     </section>
-    <section>
-      <h2>This session</h2>
+    <section class="panel fit" id="session">
+      <div class="head"><h2>Session</h2><button class="small close">Close</button></div>
+      <div class="gauges">
+        <div class="gauge"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="32"/><circle class="fill" id="gFacts" cx="37" cy="37" r="32"/><text x="37" y="43" id="tFacts">0</text></svg><span class="sub">Facts, of 60</span></div>
+        <div class="gauge"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="32"/><circle class="fill" id="gRecent" cx="37" cy="37" r="32"/><text x="37" y="43" id="tRecent">0</text></svg><span class="sub">Recent moments, of 16</span></div>
+      </div>
       <dl>
         <dt>Replies</dt><dd id="sReplies">0</dd>
         <dt>Last reply took</dt><dd id="sTime">-</dd>
+      </dl>
+      <svg id="spark" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="Reply times this session"><path/></svg>
+      <dl>
         <dt>Tokens in / out</dt><dd id="sTokens">0 / 0</dd>
         <dt>Estimated cost</dt><dd id="sCost">$0.0000</dd>
         <dt>Model</dt><dd id="sModel">-</dd>
       </dl>
     </section>
-  </aside>
-  <main id="talk">
+  </div>
+
+  <main id="home">
+    <div class="top">
+      <h1 id="greeting">AXIOM</h1>
+      <span id="state">Locked</span>
+      <canvas id="wave" aria-hidden="true"></canvas>
+    </div>
     <div class="core"><canvas id="core" aria-hidden="true"></canvas></div>
     <form id="login">
       <p class="sub">Enter your ROBOT_TOKEN to wake it. The token stays in this tab and is forgotten when you close it.</p>
       <div class="row">
         <input type="password" id="token" aria-label="ROBOT_TOKEN" autocomplete="off" required>
-        <button class="primary" id="unlock">Wake</button>
+        <button id="unlock">Wake</button>
       </div>
       <p class="error" id="loginError" role="alert"></p>
     </form>
-    <div id="log"></div>
-    <form id="composer" class="row">
-      <button type="button" id="mic" hidden title="Your browser's speech service turns your voice into text">Speak</button>
-      <input type="text" id="message" aria-label="Message" placeholder="Say something" maxlength="2000" autocomplete="off">
-      <button class="primary" id="send">Send</button>
+    <p id="caption"></p>
+    <div class="strip" id="actions">
+      <button id="voice" data-icon="voice" aria-pressed="false">Voice</button>
+      <button id="auto" data-icon="auto" aria-pressed="false" title="Lets it act after each quiet minute. Every one is a paid Claude request.">Autonomy</button>
+      <button id="hold" data-icon="hold" aria-pressed="false" title="Freezes the simulated body">Hold still</button>
+      <button id="lock" data-icon="lock">Lock</button>
+    </div>
+    <div class="strip" id="links"></div>
+    <form id="composer">
+      <button type="button" id="mic" data-icon="mic" hidden aria-label="Speak" title="Your browser's speech service turns your voice into text"></button>
+      <input type="text" id="message" aria-label="Message" placeholder="Talk to AXIOM" maxlength="2000" autocomplete="off">
+      <button id="send">Send</button>
     </form>
     <div class="sr" id="announce" aria-live="polite"></div>
   </main>
-  <aside class="side" id="mind">
-    <section>
-      <div class="head"><h2>Inner voice</h2><span class="sub">Never spoken</span></div>
-      <div id="thoughts"></div>
+
+  <div class="col">
+    <div class="clock"><span class="sub" id="date"></span><span id="time"></span></div>
+    <section class="panel fit" id="body">
+      <div class="head"><h2>Body</h2><span class="sub">Simulated</span><button class="small close">Close</button></div>
+      <div class="bodygrid">
+        <svg id="rig" viewBox="30 8 260 250" role="img" aria-label="Simulated robot body, front view, showing its current pose">
+          <path class="frame" d="M160 70V88M120 96H200M120 96L138 196H182L200 96M126 122H194M131 148H189M135 172H185M138 196L128 252M182 196L192 252"/>
+          <path class="limb" id="armR"/><path class="limb" id="armL"/>
+          <g id="pivots"></g>
+          <g id="head">
+            <path class="plate" d="M141 14H179L186 28V56L174 72H146L134 56V28Z"/>
+            <g id="face"><circle class="frame" cx="160" cy="40" r="13"/><circle id="eye" cx="160" cy="40" r="6" fill="#ffffff"/></g>
+          </g>
+        </svg>
+        <div id="joints"></div>
+      </div>
     </section>
-    <section>
-      <div class="head"><h2>Memory</h2><span class="sub" id="factCount"></span></div>
-      <ul id="facts"></ul>
+    <section class="panel" id="mind">
+      <div class="head"><h2>Inner voice</h2><span class="sub">Never spoken</span><button class="small close">Close</button></div>
+      <div id="thoughts" class="scroll"></div>
+    </section>
+    <section class="panel" id="memory">
+      <div class="head"><h2>Memory</h2><span class="sub" id="factCount"></span><button class="small close">Close</button></div>
+      <ul id="facts" class="scroll"></ul>
       <button class="small" id="erase">Erase everything</button>
     </section>
-  </aside>
+  </div>
 </div>
+
+<dialog id="linkBox" aria-labelledby="linkTitle">
+  <h2 id="linkTitle">Shortcuts</h2>
+  <ul id="linkList"></ul>
+  <form id="linkForm">
+    <label>Name<input id="linkName" maxlength="24" required></label>
+    <label>Web address<input id="linkUrl" type="url" placeholder="https://" required></label>
+    <p class="error" id="linkError" role="alert"></p>
+    <button id="saveLink">Add shortcut</button> <button type="button" id="closeLinks">Done</button>
+  </form>
+</dialog>
 <script>
 (function () {
   "use strict";
@@ -259,75 +386,180 @@ export const PAGE = `<!DOCTYPE html>
     $("state").textContent = state === "locked" ? LABELS.locked
       : LABELS[state] + ", " + mood + (held ? ", holding still" : "");
     document.documentElement.style.setProperty("--mood", MOODS[mood] || MOODS.calm);
+    tick();
     if (calmMotion.matches) drawCore(0);
   }
   function setState(s) { state = s; show(); }
   function setMood(m) { mood = MOODS[m] ? m : "calm"; show(); }
+  function tick() {
+    var now = new Date(), h = now.getHours();
+    $("time").textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    $("date").textContent = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+    $("greeting").textContent = state === "locked" ? "AXIOM is asleep"
+      : h < 5 ? "Still up, maker?" : h < 12 ? "Good morning, maker" : h < 18 ? "Good afternoon, maker" : "Good evening, maker";
+  }
+  setInterval(tick, 5000);
 
-  /* ---------- core: gear rings around an iris ---------- */
-  var cv = $("core"), ctx = cv.getContext("2d"), spin = 0, open = 0.3, level = 0, eyeColor = "#dd9a63";
-  var APERTURE = { locked: 0.1, idle: 0.5, listening: 0.95, thinking: 0.2, speaking: 0.62 };
-  var SPEED = { locked: 0.03, idle: 0.1, listening: 0.05, thinking: 0.9, speaking: 0.25 };
+  /* ---------- icons ---------- */
+  var ICONS = {
+    home: "M12 3l8 5v8l-8 5-8-5V8zM12 9a3 3 0 100 6 3 3 0 000-6", chat: "M4 5h16v11h-9l-4 4v-4H4zM8 9h8M8 12h5",
+    body: "M9 3h6v5H9zM12 8v3M6 11h12M8 11l1 7h6l1-7M6 11l-2 6M18 11l2 6M10 18v3M14 18v3",
+    mind: "M12 4a8 8 0 108 8M12 8a4 4 0 104 4M12 12h.01M16 4l4 4M20 4l-4 4",
+    memory: "M5 5h14v4H5zM5 10h14v4H5zM5 15h14v4H5zM8 7h.01M8 12h.01M8 17h.01", session: "M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6",
+    voice: "M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11", auto: "M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 100 6 3 3 0 000-6",
+    hold: "M8 5v14M16 5v14", lock: "M6 11h12v9H6zM9 11V8a3 3 0 016 0v3", mic: "M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3M6 11a6 6 0 0012 0M12 17v4"
+  };
+  document.querySelectorAll("[data-icon]").forEach(function (b) {
+    var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "icon"); s.setAttribute("aria-hidden", "true");
+    p.setAttribute("d", ICONS[b.dataset.icon]);
+    s.appendChild(p); b.prepend(s);
+  });
 
-  function gear(r, depth, teeth, turn, color, width) {
-    ctx.beginPath();
-    var step = Math.PI * 2 / teeth;
+  /* ---------- core: steel plates, gears and an iris that opens on its name ---------- */
+  var spin = 0, open = 0.3, level = 0, eyeColor = "#ffffff";
+  var APERTURE = { locked: 0.08, idle: 0.75, listening: 1, thinking: 0.12, speaking: 0.88 };
+  var SPEED = { locked: 0.02, idle: 0.07, listening: 0.05, thinking: 0.9, speaking: 0.2 };
+  var TAU = Math.PI * 2;
+
+  function fit(cv) {
+    var w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    if (!w || !h) return null;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    var c = cv.getContext("2d");
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function gear(c, r, depth, teeth, turn) {
+    var step = TAU / teeth;
+    c.beginPath();
     for (var i = 0; i < teeth; i++) {
       var a = turn + i * step;
-      ctx.arc(0, 0, r, a, a + step * 0.5);
-      ctx.arc(0, 0, r + depth, a + step * 0.58, a + step * 0.92);
+      c.arc(0, 0, r, a, a + step * 0.5);
+      c.arc(0, 0, r + depth, a + step * 0.58, a + step * 0.92);
     }
-    ctx.closePath();
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+    c.closePath();
+  }
+  function plate(c, r1, r2, a1, a2, fill) {
+    c.beginPath(); c.arc(0, 0, r2, a1, a2); c.arc(0, 0, r1, a2, a1, true); c.closePath();
+    c.fillStyle = fill; c.fill();
   }
   function drawCore(dt) {
-    var size = cv.clientWidth, dpr = Math.min(devicePixelRatio || 1, 2);
-    if (!size) return;
-    if (cv.width !== Math.round(size * dpr)) cv.width = cv.height = Math.round(size * dpr);
+    var f = fit($("core"));
+    if (!f) return;
+    var c = f.c, i, a;
     var ease = dt ? 1 - Math.exp(-dt * 5) : 1;
     open += (APERTURE[state] - open) * ease;
     level += ((state === "speaking" ? 1 : 0) - level) * ease;
     if (!held) spin += dt * SPEED[state];
-    var tone = MOODS[mood], k = size * dpr / 300;
-    ctx.setTransform(k, 0, 0, k, cv.width / 2, cv.height / 2);
-    ctx.clearRect(-150, -150, 300, 300);
+    var k = Math.min(f.w, f.h) / 330;
+    c.translate(f.w / 2, f.h / 2); c.scale(k, k);
 
     // Outer ticks swell while it speaks.
-    ctx.strokeStyle = tone; ctx.lineWidth = 2; ctx.beginPath();
-    for (var i = 0; i < 72; i++) {
-      var a = i / 72 * Math.PI * 2, wave = Math.sin(i * 0.9 + spin * 26) * Math.sin(i * 0.37 - spin * 17);
-      var len = 5 + level * 13 * Math.abs(wave);
-      ctx.moveTo(Math.cos(a) * 126, Math.sin(a) * 126);
-      ctx.lineTo(Math.cos(a) * (126 + len), Math.sin(a) * (126 + len));
+    c.strokeStyle = "#aeb6bc"; c.lineWidth = 1.6; c.beginPath();
+    for (i = 0; i < 96; i++) {
+      a = i / 96 * TAU;
+      var wave = Math.sin(i * 0.9 + spin * 26) * Math.sin(i * 0.37 - spin * 17);
+      var len = (i % 8 ? 4 : 9) + level * 10 * Math.abs(wave);
+      c.moveTo(Math.cos(a) * 144, Math.sin(a) * 144);
+      c.lineTo(Math.cos(a) * (144 + len), Math.sin(a) * (144 + len));
     }
-    ctx.stroke();
-    gear(103, 9, 36, spin, "#dd9a63", 2);
-    gear(84, 7, 24, -spin * 1.5, "#617573", 1.5);
+    c.stroke();
 
-    // Iris: each blade edge runs from the housing to the opening.
-    var n = 9, r = 10 + open * 44, twist = 1.25 - open * 0.5, pts = [];
-    ctx.strokeStyle = tone; ctx.lineWidth = 1.75;
-    ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2);
-    for (var j = 0; j < n; j++) {
-      var b = j / n * Math.PI * 2 + spin * 0.3;
-      var p = [Math.cos(b + twist) * r, Math.sin(b + twist) * r];
-      pts.push(p);
-      ctx.moveTo(Math.cos(b) * 74, Math.sin(b) * 74); ctx.lineTo(p[0], p[1]);
+    // Seven unequal steel plates.
+    var cuts = [0, 0.16, 0.23, 0.42, 0.55, 0.62, 0.84, 1], tones = ["#e9edef", "#4d5459", "#878f95", "#383e42", "#d3d9dc", "#5d656b", "#9da5ab"];
+    for (i = 0; i < 7; i++) plate(c, 126, 138, -spin * 0.6 + cuts[i] * TAU + 0.03, -spin * 0.6 + cuts[i + 1] * TAU - 0.03, tones[i]);
+
+    var body = c.createLinearGradient(-110, -110, 110, 110);
+    body.addColorStop(0, "#5a6167"); body.addColorStop(0.5, "#2b2f33"); body.addColorStop(1, "#454b50");
+    gear(c, 111, 8, 40, spin); c.fillStyle = body; c.fill();
+    c.strokeStyle = "#c9cfd3"; c.lineWidth = 1.2; c.stroke();
+
+    // Iris: overlapping blades, each edge running from the housing to the opening.
+    var R = 102, n = 9, r = 16 + open * 60, twist = 1.35 - open * 0.75, pts = [], rim = [];
+    c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fillStyle = "#0c0d0e"; c.fill();
+    for (i = 0; i < n; i++) {
+      a = i / n * TAU + spin * 0.3;
+      rim.push([Math.cos(a) * R, Math.sin(a) * R, a]);
+      pts.push([Math.cos(a + twist) * r, Math.sin(a + twist) * r]);
     }
-    ctx.stroke();
-    ctx.beginPath();
-    pts.forEach(function (q, m) { if (m) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
-    ctx.closePath(); ctx.fillStyle = "#0b1011"; ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
-    ctx.fillStyle = eyeColor; ctx.fill();
+    for (i = 0; i < n; i++) {
+      var m = (i + 1) % n, light = Math.round(62 + 34 * Math.cos(rim[i][2] + 2.2));
+      c.beginPath();
+      c.moveTo(rim[i][0], rim[i][1]);
+      c.arc(0, 0, R, rim[i][2], rim[i][2] + TAU / n);
+      c.lineTo(pts[m][0], pts[m][1]); c.lineTo(pts[i][0], pts[i][1]);
+      c.closePath();
+      c.fillStyle = "rgb(" + light + "," + (light + 4) + "," + (light + 8) + ")"; c.fill();
+      c.strokeStyle = "#aab2b8"; c.lineWidth = 1; c.stroke();
+    }
+
+    // Behind the blades: the eye, and the name once the iris is wide enough.
+    var named = Math.max(0, Math.min(1, (open - 0.45) / 0.25));
+    c.save();
+    c.shadowColor = eyeColor; c.shadowBlur = 22 * k;
+    c.fillStyle = eyeColor;
+    c.beginPath(); c.arc(0, -24 * named, 7 - named * 1.5, 0, TAU); c.fill();
+    c.restore();
+    if (named > 0) {
+      c.globalAlpha = named; c.fillStyle = "#f6f8f9";
+      c.textAlign = "center"; c.textBaseline = "middle";
+      c.font = "600 31px Bahnschrift, 'DIN Alternate', 'Avenir Next Condensed', system-ui, sans-serif";
+      c.fillText("AXIOM", 0, 8);
+      c.globalAlpha = 1;
+    }
   }
-  var last = 0;
+  function drawWave() {
+    var f = fit($("wave"));
+    if (!f) return;
+    var c = f.c, n = 57, gap = f.w / n, loud = state === "speaking" ? 1 : state === "listening" ? 0.6 : state === "thinking" ? 0.25 : 0.06;
+    c.fillStyle = "#dfe4e7";
+    for (var i = 0; i < n; i++) {
+      var x = (i + 0.5) / n * 2 - 1, env = Math.pow(1 - x * x, 2);
+      var s = Math.abs(Math.sin(i * 1.7 + waveT * 7) * Math.sin(i * 0.6 - waveT * 4));
+      var h = 2 + env * s * loud * (f.h - 4);
+      c.globalAlpha = 0.25 + env * 0.75;
+      c.fillRect(i * gap + gap * 0.3, (f.h - h) / 2, Math.max(1, gap * 0.35), h);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // Backdrop: looking down the throat of a turbine, centred on the core.
+  function drawBackdrop() {
+    var f = fit($("backdrop"));
+    if (!f) return;
+    var c = f.c, box = $("core").getBoundingClientRect();
+    var x = box.width ? box.left + box.width / 2 : f.w / 2, y = box.height ? box.top + box.height / 2 : f.h * 0.4;
+    var far = Math.hypot(f.w, f.h), i;
+    c.translate(x, y);
+    for (i = 0; i < 30; i++) {
+      c.save(); c.rotate(i / 30 * TAU);
+      var g = c.createLinearGradient(0, 0, 0, far * 0.12);
+      g.addColorStop(0, i % 2 ? "#33383c" : "#2b2f33"); g.addColorStop(1, "#16181a");
+      c.beginPath(); c.moveTo(90, 0);
+      c.quadraticCurveTo(far * 0.35, far * 0.02, far, far * 0.3);
+      c.lineTo(far, far * 0.52);
+      c.quadraticCurveTo(far * 0.32, far * 0.09, 90, 18);
+      c.closePath(); c.fillStyle = g; c.fill();
+      c.strokeStyle = "#4b5257"; c.lineWidth = 1; c.stroke();
+      c.restore();
+    }
+    var glow = c.createRadialGradient(0, 0, 40, 0, 0, far * 0.62);
+    glow.addColorStop(0, "rgba(210,218,224,.20)"); glow.addColorStop(0.3, "rgba(24,26,28,.55)"); glow.addColorStop(1, "rgba(12,13,14,.94)");
+    c.fillStyle = glow; c.fillRect(-x, -y, f.w, f.h);
+  }
+
+  var last = 0, waveT = 0;
   function frame(t) {
     var dt = Math.min(0.05, (t - last) / 1000); last = t;
-    if (!calmMotion.matches) drawCore(dt);
+    if (!calmMotion.matches) { waveT += dt; drawCore(dt); drawWave(); }
     requestAnimationFrame(frame);
   }
-  addEventListener("resize", function () { drawCore(0); });
+  function redraw() { drawCore(0); drawWave(); drawBackdrop(); }
+  addEventListener("resize", redraw);
 
   /* ---------- simulated body ---------- */
   var pose = {}, rows = {}, run = 0, relaxTimer = 0;
@@ -405,7 +637,7 @@ export const PAGE = `<!DOCTYPE html>
         eyeColor = a.color;
         $("eye").setAttribute("fill", a.color);
         $("eye").setAttribute("class", a.pattern || "steady");
-        if (a.pattern === "off") eyeColor = "#334444";
+        if (a.pattern === "off") eyeColor = "#3a3f43";
       } else if (a.type === "gesture") {
         var steps = GESTURES[a.gesture] || [];
         for (var s = 0; s < steps.length; s++) {
@@ -444,7 +676,10 @@ export const PAGE = `<!DOCTYPE html>
 
   /* ---------- panels ---------- */
   function toEnd() { $("log").scrollTop = $("log").scrollHeight; }
-  function say(cls, text) { var d = make("div", cls, text, $("log")); toEnd(); return d; }
+  function caption(text, bad) { $("caption").textContent = text; $("caption").className = bad ? "error" : ""; }
+  function say(cls, text) {
+    if (cls === "error" || cls === "silent") caption(text, cls === "error");
+    var d = make("div", cls, text, $("log")); toEnd(); return d; }
   function sayYou(text, past) { make("p", "", text, make("div", past ? "you past" : "you", "", $("log"))); toEnd(); }
 
   function addThought(r) {
@@ -461,11 +696,11 @@ export const PAGE = `<!DOCTYPE html>
     while ($("thoughts").children.length > 40) $("thoughts").lastChild.remove();
   }
 
-  function showFacts(facts) {
+  function showFacts(list) {
     $("facts").textContent = "";
-    $("factCount").textContent = facts.length + " of 60";
-    if (!facts.length) make("li", "note", "Nothing long-term yet. Tell it your name.", $("facts"));
-    facts.slice().reverse().forEach(function (f) {
+    $("factCount").textContent = list.length + " of 60"; showGauges();
+    if (!list.length) make("li", "note", "Nothing long-term yet. Tell it your name.", $("facts"));
+    list.slice().reverse().forEach(function (f) {
       var li = make("li", "", "", $("facts"));
       make("span", "", f, li);
       var b = make("button", "small", "Forget", li);
@@ -475,25 +710,37 @@ export const PAGE = `<!DOCTYPE html>
         b.disabled = true;
         try {
           var m = await api("/memory/forget", "POST", { fact: f });
-          if (mine === session) showFacts(m.facts);
+          if (mine === session) { facts = m.facts; showFacts(facts); }
         } catch (e) { b.disabled = false; if (mine === session) say("error", "Couldn't forget that: " + e.message); }
       });
     });
   }
-  var facts = [];
+  var facts = [], moments = 0;
+  function showGauges() {
+    [["Facts", facts.length, 60], ["Recent", moments, 16]].forEach(function (g) {
+      var c = $("g" + g[0]), len = TAU * 32;
+      c.style.strokeDasharray = len; c.style.strokeDashoffset = len * (1 - Math.min(1, g[1] / g[2]));
+      $("t" + g[0]).textContent = g[1];
+    });
+  }
 
-  function resetStats() { stats = { replies: 0, inTok: 0, outTok: 0, cost: 0, known: true, ms: 0, model: "" }; showStats(); }
+  function resetStats() { stats = { replies: 0, inTok: 0, outTok: 0, cost: 0, known: true, ms: 0, times: [], model: "" }; showStats(); }
   function showStats() {
     $("sReplies").textContent = stats.replies;
     $("sTime").textContent = stats.ms ? (stats.ms / 1000).toFixed(1) + " s" : "-";
     $("sTokens").textContent = stats.inTok.toLocaleString() + " / " + stats.outTok.toLocaleString();
     $("sCost").textContent = stats.known ? "$" + stats.cost.toFixed(4) : "unknown price";
     $("sModel").textContent = stats.model ? stats.model.replace("claude-", "") : "-";
+    var top = Math.max.apply(null, stats.times.concat(1)), many = stats.times.length;
+    $("spark").style.display = many > 1 ? "" : "none";
+    $("spark").firstChild.setAttribute("d", many > 1 ? "M" + stats.times.map(function (t, i) {
+      return (i / (many - 1) * 100).toFixed(1) + " " + (32 - t / top * 29).toFixed(1);
+    }).join("L") : "");
   }
   function count(r, ms) {
     var u = r.usage || {}, p = PRICES[r.model];
     var plain = u.input_tokens || 0, wrote = u.cache_creation_input_tokens || 0, read = u.cache_read_input_tokens || 0, out = u.output_tokens || 0;
-    stats.replies++; stats.ms = ms; stats.model = r.model || "";
+    stats.replies++; stats.ms = ms; stats.times = stats.times.concat(ms).slice(-20); stats.model = r.model || "";
     stats.inTok += plain + wrote + read; stats.outTok += out;
     if (p) stats.cost += (plain * p[0] + wrote * p[0] * 1.25 + read * p[2] + out * p[1]) / 1e6;
     else stats.known = false;
@@ -513,9 +760,9 @@ export const PAGE = `<!DOCTYPE html>
         setTimeout(done, 3000 + text.length * 120); // some browsers never report the end
       });
     }
-    if (calmMotion.matches) d.textContent = text;
+    if (calmMotion.matches) { d.textContent = text; caption(text); }
     else for (var i = 2; mine === session; i += 2) {
-      d.textContent = text.slice(0, i);
+      d.textContent = text.slice(0, i); caption(d.textContent);
       toEnd();
       if (i >= text.length) break;
       await sleep(30);
@@ -545,6 +792,8 @@ export const PAGE = `<!DOCTYPE html>
       if (mine === session) {
         count(r, performance.now() - began);
         setMood(r.mood);
+        if (kind !== "idle" || r.say) moments = Math.min(16, moments + 1);
+        showGauges();
         addThought(r);
         if ((r.remembered || []).length) { facts = facts.concat(r.remembered).slice(-60); showFacts(facts); }
         if (!held) perform(r.actions || []);
@@ -577,10 +826,13 @@ export const PAGE = `<!DOCTYPE html>
       if (heard) sayYou(heard, true);
       if (r.said) say("ai past", r.said);
     });
+    moments = (m.recent || []).length;
+    showGauges();
     if ((m.recent || []).length) say("note", "Earlier conversation above.");
     setMood(m.mood);
     setState("idle");
     drawBody();
+    redraw();
     toEnd();
     $("message").focus();
   }
@@ -592,9 +844,9 @@ export const PAGE = `<!DOCTYPE html>
     if (window.speechSynthesis) speechSynthesis.cancel();
     if (rec) rec.abort();
     pressed("auto", false); setHold(false);
-    ["log", "thoughts", "facts", "announce"].forEach(function (id) { $(id).textContent = ""; });
+    ["log", "thoughts", "facts", "announce", "caption"].forEach(function (id) { $(id).textContent = ""; });
     document.body.classList.add("locked");
-    document.body.dataset.tab = "talk"; markTab();
+    setView("home");
     $("login").hidden = false;
     $("loginError").textContent = message || "";
     $("token").value = "";
@@ -616,21 +868,70 @@ export const PAGE = `<!DOCTYPE html>
   function setHold(on) {
     held = on;
     pressed("hold", on);
-    $("hold").textContent = on ? "Release" : "Hold still";
+    $("hold").lastChild.textContent = on ? "Release" : "Hold still";
     if (on) { run++; clearTimeout(relaxTimer); }
     show();
   }
-  function markTab() {
-    document.querySelectorAll("#tabs button").forEach(function (b) {
-      b.setAttribute("aria-pressed", String(b.dataset.go === document.body.dataset.tab));
+  function setView(v) {
+    document.body.dataset.view = v;
+    document.querySelectorAll(".panel").forEach(function (p) { p.classList.toggle("open", p.id === v); });
+    document.querySelectorAll("#rail button").forEach(function (b) {
+      b.setAttribute("aria-current", String(b.dataset.view === v));
     });
-    drawCore(0);
+    redraw(); toEnd();
   }
-  $("tabs").addEventListener("click", function (e) {
-    if (!e.target.dataset.go) return;
-    document.body.dataset.tab = e.target.dataset.go;
-    markTab(); toEnd();
+  $("rail").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b) setView(b.dataset.view);
   });
+  document.querySelectorAll(".close").forEach(function (b) { b.addEventListener("click", function () { setView("home"); }); });
+  addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && token && !$("linkBox").open) setView("home");
+  });
+
+  /* ---------- shortcuts, kept in this browser ---------- */
+  var LINKS = "axiom_links", links;
+  try { links = JSON.parse(localStorage.getItem(LINKS)); } catch (e) { links = null; }
+  if (!Array.isArray(links)) links = [
+    { name: "Code", url: "https://github.com/gamecutts-sketch/ULTRON" },
+    { name: "Cloudflare", url: "https://dash.cloudflare.com" },
+    { name: "Claude Console", url: "https://platform.claude.com" }
+  ];
+  function safeUrl(s) {
+    try { var u = new URL(s); return u.protocol === "https:" || u.protocol === "http:" ? u.href : ""; } catch (e) { return ""; }
+  }
+  function showLinks() {
+    $("links").textContent = ""; $("linkList").textContent = "";
+    links.forEach(function (l, i) {
+      var url = safeUrl(l.url);
+      if (!url) return;
+      var a = make("a", "", "", $("links"));
+      a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      make("span", "tile", l.name.charAt(0).toUpperCase(), a).setAttribute("aria-hidden", "true");
+      make("span", "", l.name, a);
+      var li = make("li", "", "", $("linkList"));
+      make("span", "", l.name, li);
+      var b = make("button", "small", "Remove", li);
+      b.type = "button"; b.setAttribute("aria-label", "Remove " + l.name);
+      b.addEventListener("click", function () { links.splice(i, 1); saveLinks(); });
+    });
+    var add = make("button", "", "", $("links"));
+    make("span", "tile", "+", add).setAttribute("aria-hidden", "true");
+    make("span", "", "Edit", add);
+    add.setAttribute("aria-label", "Edit shortcuts");
+    add.addEventListener("click", function () { $("linkBox").showModal(); });
+  }
+  function saveLinks() { localStorage.setItem(LINKS, JSON.stringify(links)); showLinks(); }
+  $("linkForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var url = safeUrl($("linkUrl").value.trim()), name = $("linkName").value.trim();
+    $("linkError").textContent = url && name ? "" : "Enter a name and an address starting with https://";
+    if (!url || !name) return;
+    links.push({ name: name, url: url });
+    $("linkForm").reset();
+    saveLinks();
+  });
+  $("closeLinks").addEventListener("click", function () { $("linkBox").close(); });
   $("login").addEventListener("submit", function (e) {
     e.preventDefault();
     token = $("token").value.trim();
@@ -660,7 +961,7 @@ export const PAGE = `<!DOCTYPE html>
     try {
       await api("/memory", "DELETE");
       if (mine !== session) return;
-      facts = []; showFacts(facts);
+      facts = []; moments = 0; showFacts(facts);
       $("log").textContent = "";
       say("note", "Everything it remembered has been erased.");
     } catch (e) { if (mine === session) say("error", "Couldn't erase: " + e.message); }
@@ -685,18 +986,18 @@ export const PAGE = `<!DOCTYPE html>
       };
       rec.onend = function () {
         rec = null;
-        $("mic").classList.remove("on"); $("mic").textContent = "Speak";
+        $("mic").classList.remove("on"); $("mic").setAttribute("aria-label", "Speak");
         if (state !== "listening") return;
         setState("idle");
         send();
       };
-      $("mic").classList.add("on"); $("mic").textContent = "Stop";
+      $("mic").classList.add("on"); $("mic").setAttribute("aria-label", "Stop listening");
       setState("listening");
       rec.start();
     });
   }
 
-  drawBody(); show(); drawCore(0);
+  showLinks(); resetStats(); drawBody(); show(); redraw();
   requestAnimationFrame(frame);
   if (token) unlock(); else $("token").focus();
 })();
