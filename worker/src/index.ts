@@ -3,6 +3,8 @@ import { PERSONA, AI_NAME } from "./persona";
 import { REPLY_SCHEMA, PANELS, sanitizeActions, MOODS, type Action } from "./actions";
 import { PAGE } from "./page";
 import { MANIFEST, ICONS } from "./app";
+import { SANDBOX, SANDBOX_CSP } from "./sandbox";
+import { describeProjects, projectCommands, projectRoutes, type Desk } from "./projects";
 
 export interface Env {
   ANTHROPIC_API_KEY: string; // secret: wrangler secret put ANTHROPIC_API_KEY
@@ -16,6 +18,7 @@ type EventType = "heard" | "saw" | "idle" | "system";
 interface ThinkRequest {
   event: { type: EventType; text?: string };
   body?: { estop?: boolean; pose?: Record<string, number>; weather?: string; now?: string };
+  project?: Desk; // the project open on the dashboard, if any
 }
 
 interface Task {
@@ -140,6 +143,8 @@ async function think(req: ThinkRequest, env: Env) {
     memory.recent.length
       ? `Recent moments (oldest first):\n${memory.recent.map((r) => `- ${r.event} -> you said: "${r.said}"`).join("\n")}`
       : "",
+    // Files can be long and idle moments are automatic, so only include them when spoken to.
+    req.event.type === "heard" ? await describeProjects(env, req.project) : "",
     `Now: ${describeEvent(req.event)}`,
   ]
     .filter(Boolean)
@@ -149,7 +154,7 @@ async function think(req: ThinkRequest, env: Env) {
   const ask = async (content: string): Promise<{ parsed: any; reason: string }> => {
     const response: any = await client.beta.messages.create({
       model: env.MODEL || "claude-opus-5-6",
-      max_tokens: 8000,
+      max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: {
@@ -191,7 +196,7 @@ async function think(req: ThinkRequest, env: Env) {
   if (!parsed) {
     return {
       name: AI_NAME, thought: `(${reason})`, say: "", mood: memory.mood, actions: [] as Action[],
-      remembered: [] as string[], tasks: memory.tasks ?? [], did: [] as string[], panel: "", searched, sources, searches, calls,
+      remembered: [] as string[], tasks: memory.tasks ?? [], did: [] as string[], panel: "", failed: reason, searched, sources, searches, calls,
     };
   }
 
@@ -203,12 +208,15 @@ async function think(req: ThinkRequest, env: Env) {
     ? parsed.remember.map((f: unknown) => clean(f, 200)).filter(Boolean).slice(0, 3)
     : [];
 
+  const commands: any[] = Array.isArray(parsed.commands) ? parsed.commands.slice(0, 12) : [];
+  const work = req.event.type === "heard" ? await projectCommands(env, req.project, commands) : null;
+
   // Thinking takes seconds, so re-read before saving: the dashboard may have
   // changed tasks or memories meanwhile.
   const fresh = await loadMemory(env);
-  const did: string[] = [];
+  const did: string[] = work?.did ?? [];
   let panel = "";
-  for (const c of Array.isArray(parsed.commands) ? parsed.commands.slice(0, 8) : []) {
+  for (const c of commands) {
     const target = (fresh.tasks ?? []).find((t) => t.id === c?.id);
     if (c?.type === "add_task" && clean(c.text, 200)) {
       addTask(fresh, c.text, c.due);
@@ -239,7 +247,7 @@ async function think(req: ThinkRequest, env: Env) {
 
   return {
     name: AI_NAME, thought: String(parsed.thought ?? ""), say, mood, actions,
-    remembered: remember, tasks: fresh.tasks ?? [], did, panel, searched, sources, searches, calls,
+    remembered: remember, tasks: fresh.tasks ?? [], did, panel, project: work?.project ?? null, wrote: work?.wrote ?? [], searched, sources, searches, calls,
   };
 }
 
@@ -254,12 +262,17 @@ export default {
       const png = Uint8Array.from(atob(ICONS[url.pathname]), (c) => c.charCodeAt(0));
       return new Response(png, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     }
+    if (url.pathname === "/sandbox" && request.method === "GET") {
+      return new Response(SANDBOX, {
+        headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": SANDBOX_CSP, "referrer-policy": "no-referrer" },
+      });
+    }
     if (url.pathname === "/" && request.method === "GET") {
       return new Response(PAGE, {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "content-security-policy":
-            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; img-src 'self'; frame-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
           "referrer-policy": "no-referrer",
         },
       });
@@ -277,6 +290,7 @@ export default {
         }
         return json(await think(body, env));
       }
+      if (url.pathname === "/projects" || url.pathname.startsWith("/projects/")) return await projectRoutes(request, url, env);
       if (url.pathname === "/memory" && request.method === "GET") return json(await loadMemory(env));
       if (url.pathname === "/memory" && request.method === "DELETE") {
         await env.MEMORY.delete(MEMORY_KEY);

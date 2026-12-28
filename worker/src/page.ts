@@ -8,8 +8,10 @@
 // The theme is grey on purpose: the only colour is the eye, the mood light
 // and errors.
 //
-// This whole file is one template literal: no backticks, backslashes or
-// dollar-brace inside it.
+// The page is one template literal: no backticks, backslashes or dollar-brace
+// inside it, apart from the three places workspace.ts is dropped in.
+
+import { WORK_CSS, WORK_HTML, WORK_JS } from "./workspace";
 
 export const PAGE = `<!DOCTYPE html>
 <html lang="en">
@@ -220,6 +222,7 @@ export const PAGE = `<!DOCTYPE html>
   .small { font-size: 12.5px; padding: 2px 8px; color: var(--muted); white-space: nowrap; }
   #erase { align-self: flex-end; margin-top: 8px; }
 
+${WORK_CSS}
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--edge); border-radius: 3px; width: min(380px, 90vw); padding: 22px; }
   dialog::backdrop { background: #000a; }
   dialog label { display: block; margin: 12px 0; } dialog input { width: 100%; margin-top: 4px; }
@@ -261,7 +264,7 @@ export const PAGE = `<!DOCTYPE html>
   @media (max-width: 560px) {
     #actions { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; gap: 6px; }
     #actions button { flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 0; font-size: 12px; }
-    #rail { gap: 0; } #rail button { font-size: 11px; }
+    #rail { gap: 0; } #rail button { font-size: 10px; letter-spacing: -.01em; }
     #composer { padding: 8px 26px; }
     .locked .core { max-height: 48vh; }
   }
@@ -275,6 +278,7 @@ export const PAGE = `<!DOCTYPE html>
     <button data-view="home" data-icon="home" aria-current="true">Home</button>
     <button data-view="chat" data-icon="chat">Chat</button>
     <button data-view="tasks" data-icon="tasks">Tasks</button>
+    <button data-view="projects" data-icon="projects">Projects</button>
     <button data-view="body" data-icon="body">Body</button>
     <button data-view="mind" data-icon="mind">Mind</button>
     <button data-view="memory" data-icon="memory">Memory</button>
@@ -393,6 +397,7 @@ export const PAGE = `<!DOCTYPE html>
       <button class="small" id="erase">Erase everything</button>
     </section>
   </div>
+${WORK_HTML}
 </div>
 
 <dialog id="linkBox" aria-labelledby="linkTitle">
@@ -480,7 +485,7 @@ export const PAGE = `<!DOCTYPE html>
     memory: "M5 5h14v4H5zM5 10h14v4H5zM5 15h14v4H5zM8 7h.01M8 12h.01M8 17h.01", session: "M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6",
     voice: "M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11", auto: "M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 100 6 3 3 0 000-6",
     weather: "M8 8a4 4 0 017-2.6M10 1.5v2M4 4l1.5 1.5M2 10h2M9 20h9a3.5 3.5 0 000-7 5 5 0 00-9.5 1A3 3 0 009 20z",
-    tasks: "M4 6l2 2 3-4M4 14l2 2 3-4M12 7h8M12 15h8M12 20h5", ears: "M4 11a8 8 0 0116 0v6M4 12v5h3v-5zM17 12v5h3v-5zM20 17a4 4 0 01-4 4h-3", brief: "M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3",
+    projects: "M3 6h6l2 3h10v10H3zM3 12h18", tasks: "M4 6l2 2 3-4M4 14l2 2 3-4M12 7h8M12 15h8M12 20h5", ears: "M4 11a8 8 0 0116 0v6M4 12v5h3v-5zM17 12v5h3v-5zM20 17a4 4 0 01-4 4h-3", brief: "M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3",
     hold: "M8 5v14M16 5v14", lock: "M6 11h12v9H6zM9 11V8a3 3 0 016 0v3", mic: "M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3M6 11a6 6 0 0012 0M12 17v4"
   };
   document.querySelectorAll("[data-icon]").forEach(function (b) {
@@ -751,6 +756,7 @@ export const PAGE = `<!DOCTYPE html>
   /* ---------- panels ---------- */
   function toEnd() { $("log").scrollTop = $("log").scrollHeight; }
   function caption(text, bad) { $("caption").textContent = text; $("caption").className = bad ? "error" : ""; }
+
   function say(cls, text) {
     if (cls === "error" || cls === "silent") caption(text, cls === "error");
     var d = make("div", cls, text, $("log")); toEnd(); return d; }
@@ -877,6 +883,7 @@ export const PAGE = `<!DOCTYPE html>
   }
   function finish(mine) {
     busy = false;
+    deskFree();
     $("send").disabled = $("mic").disabled = $("brief").disabled = false;
     if (mine === session) { setState("idle"); scheduleIdle(); }
     earOn();
@@ -887,8 +894,9 @@ export const PAGE = `<!DOCTYPE html>
     var mine = session, began = performance.now();
     begin();
     setState("thinking");
+    if (kind === "heard" && project) await save(); // so a late save can't land on top of its changes
     try {
-      var r = await api("/think", "POST", { event: { type: kind, text: text }, body: { estop: held, weather: weatherLine(), now: String(new Date()) } });
+      var r = await api("/think", "POST", { event: { type: kind, text: text }, body: { estop: held, weather: weatherLine(), now: String(new Date()) }, project: kind === "heard" ? deskNow() : undefined });
       if (mine === session) {
         count(r, performance.now() - began);
         setMood(r.mood);
@@ -898,9 +906,11 @@ export const PAGE = `<!DOCTYPE html>
         if ((r.remembered || []).length) { facts = facts.concat(r.remembered).slice(-60); showFacts(facts); }
         if (r.tasks) showTasks(r.tasks);
         if (r.panel) setView(r.panel);
+        await deskReply(r);
         if (!held) perform(r.actions || []);
         if (r.say) await speak(r.say, mine, r.sources);
-        else if (kind !== "idle") say("silent", "It stays silent.");
+        else if (r.failed) say("error", "No answer (" + r.failed + ").");
+        else if (kind !== "idle") say("silent", (r.did || []).length ? "Done." : "It stays silent.");
       }
     } catch (e) {
       if (mine === session) {
@@ -946,6 +956,7 @@ export const PAGE = `<!DOCTYPE html>
     clearTimeout(idleTimer); clearTimeout(relaxTimer); clearTimeout(weatherTimer);
     if (window.speechSynthesis) speechSynthesis.cancel();
     if (rec) rec.abort();
+    closeProject();
     pressed("auto", false); pressed("ears", false); setHold(false);
     if (ear) ear.abort();
     awakeUntil = 0; tasks = [];
@@ -984,6 +995,7 @@ export const PAGE = `<!DOCTYPE html>
       b.setAttribute("aria-current", String(b.dataset.view === v));
     });
     redraw(); toEnd();
+    if (v === "projects" && !project && token) listAll();
   }
   $("rail").addEventListener("click", function (e) {
     var b = e.target.closest("button");
@@ -1050,7 +1062,9 @@ export const PAGE = `<!DOCTYPE html>
     think("heard", text);
   }
   $("composer").addEventListener("submit", function (e) { e.preventDefault(); send(); });
-  $("lock").addEventListener("click", function () { lock(""); });
+  $("lock").addEventListener("click", async function () {
+    if (await save() || confirm("Your last changes aren't saved. Lock anyway and lose them?")) lock("");
+  });
 
   /* ---------- install as an app ---------- */
   var installer = null;
@@ -1353,6 +1367,7 @@ export const PAGE = `<!DOCTYPE html>
     think("heard", "Give me my briefing.");
   });
 
+${WORK_JS}
   showLinks(); resetStats(); drawBody(); show(); redraw();
   requestAnimationFrame(frame);
   if (token) unlock(); else $("token").focus();

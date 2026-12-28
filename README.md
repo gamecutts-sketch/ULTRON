@@ -24,9 +24,11 @@ There are three layers, and you need all three:
 
 1. **Hardware kill switch (you build this).** Put a big latching e-stop button in line with the **servo power supply**, not the computer's power. Pressing it must physically cut power to every motor. Keep it within reach whenever the body is powered.
 2. **Safety governor** ([`robot/safety.py`](robot/safety.py)). Every movement passes through it. It enforces per-joint angle limits and speed limits, rejects unknown actions, caps actions per minute and relaxes to neutral when idle. Saying a stop word ("emergency stop", "freeze", "shut down now") disables the motors locally. This works even if the internet or the Worker is down. An optional Pi GPIO button does the same.
-3. **Action allowlist** ([`worker/src/actions.ts`](worker/src/actions.ts)). The AI can only ask for `look`, `arm`, `eyes`, `gesture` and `pause`. It can't run code or control any device except this body. Beyond that it can only search the web, edit its own task list and open dashboard panels.
+3. **Action allowlist** ([`worker/src/actions.ts`](worker/src/actions.ts)). The AI can only ask for `look`, `arm`, `eyes`, `gesture` and `pause`. It can't run code or control any device except this body. Beyond that it can only search the web, edit its own task list, write project files and open dashboard panels.
 
 The Arduino bridge also has a dead-man timer: if commands stop for 2 seconds, the servos go limp.
+
+Project code runs in a sealed-off frame (`worker/src/sandbox.ts`) that cannot see the dashboard, its token or the internet, apart from the jsDelivr library CDN. It cannot reach the robot either.
 
 **Set your joint limits in [`robot/config.yaml`](robot/config.yaml) by measuring the real body.** Start with narrow ranges and slow speeds, then widen them gradually.
 
@@ -86,10 +88,12 @@ Open the Worker's address in a browser for the dashboard (it asks for the `ROBOT
 - **Web search:** it searches when an answer needs current facts, and lists its sources in the chat. A searched question makes at least three Claude requests plus a fee per search (about $0.01 each).
 - **Tasks and reminders:** ask for them or add them yourself. Reminders are spoken only while the dashboard is open and unlocked, and cost nothing.
 - **Hands-free:** say "Axiom" and then your request. While it is on, your browser's speech service receives everything the microphone hears; only requests that start with its name (or follow it within 8 seconds) go to Claude. "Axiom, freeze" stops the simulated body without a Claude request.
+- **Projects:** saved workspaces for documents, code, simulations and 3D models. Files save themselves a few seconds after you stop typing. Python (with numpy and matplotlib), JavaScript and web pages run in the browser; STL, STEP, IGES, OBJ, 3MF, PLY and GLB models open in a viewer. AXIOM can start projects and write files, and can read and rewrite the text file you have open; the version before its last change is kept. While a project is open, each message to AXIOM includes the open file (up to 40,000 characters), so long files cost more. If two people edit the same file at once, the last save wins.
 - **Briefing:** the day, the weather, what is due and what to do first.
 
-All routes except `/`, `/health`, the app manifest and its icons need `Authorization: Bearer <ROBOT_TOKEN>`.
+All routes except `/`, `/health`, the app manifest, its icons and `/sandbox` (an empty runner page) need `Authorization: Bearer <ROBOT_TOKEN>`.
 
 - `POST /think` with `{"event": {"type": "heard"|"saw"|"idle"|"system", "text": "..."}, "body": {"estop": false}}` returns `{thought, say, mood, actions, tasks, sources, ...}`
 - `GET /memory` shows what it remembers. `DELETE /memory` wipes it. `POST /memory/forget` with `{"fact": "..."}` removes one fact.
+- `/projects` and `/projects/<id>/files` list, create, read, change and delete projects and files (see `worker/src/projects.ts`). Files can be up to 20 MB and are kept in the same KV namespace; `DELETE /memory` does not touch them. Cloudflare's free plan allows 1,000 KV writes a day and 1 GB in total.
 - `POST /tasks` with `{"op": "add", "text": "...", "due": "ISO time, optional"}`, or `{"op": "done"|"undo"|"remove", "id": "..."}`

@@ -9,7 +9,7 @@ export type ActionType = (typeof ACTION_TYPES)[number];
 export const GESTURES = ["nod", "head_tilt", "slow_shake", "open_hand", "point_forward", "rest"] as const;
 export const EYE_PATTERNS = ["steady", "pulse", "flicker", "off"] as const;
 // Dashboard panels it may open.
-export const PANELS = ["home", "chat", "tasks", "body", "mind", "memory", "weather", "session"] as const;
+export const PANELS = ["home", "chat", "tasks", "projects", "body", "mind", "memory", "weather", "session"] as const;
 export const MOODS = ["amused", "contemptuous", "curious", "brooding", "irritated", "intrigued", "calm"] as const;
 
 export interface Action {
@@ -63,7 +63,8 @@ export const REPLY_SCHEMA = {
         additionalProperties: false,
         required: ["type"],
         properties: {
-          type: { type: "string", enum: ["add_task", "complete_task", "remove_task", "show_panel"] },
+          type: { type: "string", enum: ["add_task", "complete_task", "remove_task", "show_panel", "create_project", "open_project", "write_file"] },
+          name: { type: "string" },
           text: { type: "string" },
           due: { type: "string" },
           id: { type: "string" },
