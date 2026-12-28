@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { PERSONA, AI_NAME } from "./persona";
 import { REPLY_SCHEMA, PANELS, sanitizeActions, MOODS, type Action } from "./actions";
 import { PAGE } from "./page";
+import { MANIFEST, ICONS } from "./app";
 
 export interface Env {
   ANTHROPIC_API_KEY: string; // secret: wrangler secret put ANTHROPIC_API_KEY
@@ -246,12 +247,19 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return json({ ok: true, name: AI_NAME });
+    if (url.pathname === "/manifest.webmanifest") {
+      return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json" } });
+    }
+    if (Object.keys(ICONS).includes(url.pathname)) {
+      const png = Uint8Array.from(atob(ICONS[url.pathname]), (c) => c.charCodeAt(0));
+      return new Response(png, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+    }
     if (url.pathname === "/" && request.method === "GET") {
       return new Response(PAGE, {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "content-security-policy":
-            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
           "referrer-policy": "no-referrer",
         },
       });

@@ -17,6 +17,10 @@ export const PAGE = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AXIOM</title>
+<meta name="theme-color" content="#15171a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <style>
   :root {
     color-scheme: dark;
@@ -88,7 +92,7 @@ export const PAGE = `<!DOCTYPE html>
     position: absolute; z-index: 2; top: 14px; bottom: 90px; padding: 24px 30px;
     left: calc(116px + clamp(280px, 24vw, 340px)); right: calc(30px + clamp(290px, 24vw, 350px));
   }
-  body:not([data-view=home]) :is(#links, #actions, #caption) { visibility: hidden; }
+  body:not([data-view=home]) :is(#links, #actions, #caption, #install) { visibility: hidden; }
   .close { display: none; }
   .open .close { display: block; }
 
@@ -319,13 +323,14 @@ export const PAGE = `<!DOCTYPE html>
     </div>
     <div class="core"><canvas id="core" aria-hidden="true"></canvas></div>
     <form id="login">
-      <p class="sub">Enter your ROBOT_TOKEN to wake it. The token stays in this tab and is forgotten when you close it.</p>
+      <p class="sub">Enter your ROBOT_TOKEN to wake it. The token stays in this window and is forgotten when you close it.</p>
       <div class="row">
         <input type="password" id="token" aria-label="ROBOT_TOKEN" autocomplete="off" required>
         <button id="unlock">Wake</button>
       </div>
       <p class="error" id="loginError" role="alert"></p>
     </form>
+    <button id="install" class="small" hidden>Install AXIOM as an app</button>
     <p id="caption"></p>
     <div class="strip" id="actions">
       <button id="ears" data-icon="ears" aria-pressed="false" hidden title="Listens for its name. Your browser's speech service hears the microphone while this is on.">Hands-free</button>
@@ -1046,6 +1051,22 @@ export const PAGE = `<!DOCTYPE html>
   }
   $("composer").addEventListener("submit", function (e) { e.preventDefault(); send(); });
   $("lock").addEventListener("click", function () { lock(""); });
+
+  /* ---------- install as an app ---------- */
+  var installer = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    installer = e;
+    $("install").hidden = false;
+  });
+  window.addEventListener("appinstalled", function () { $("install").hidden = true; });
+  $("install").addEventListener("click", function () {
+    if (!installer) return;
+    installer.prompt();
+    installer = null; // the browser allows each prompt once
+    $("install").hidden = true;
+  });
+
   $("hold").addEventListener("click", function () {
     setHold(!held);
     if (!held) perform([{ type: "gesture", gesture: "rest" }]);

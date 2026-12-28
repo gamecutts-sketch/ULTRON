@@ -79,6 +79,8 @@ Map each joint to its servo channel and limits under `body.joints`. To add joint
 
 Open the Worker's address in a browser for the dashboard (it asks for the `ROBOT_TOKEN`). The grey control deck has a side menu that opens each panel, and editable shortcuts stored in your browser. Its body view is a simulation: the joint limits and speeds in `worker/src/page.ts` are copied from `robot/config.yaml`, so update both. The weather panel sends the city you search for from your browser to [Open-Meteo](https://open-meteo.com) (free for non-commercial use), and a one-line summary goes to Claude with each message. "Hold still" there only stops the simulation, not a real robot. "Autonomy" sends a paid Claude request after each quiet minute, so it is off by default.
 
+**Install it as an app:** open the dashboard in Chrome or Edge and press "Install AXIOM as an app", or use the install icon in the address bar. It still needs the internet, and updates itself on each deploy.
+
 **What it can do from the dashboard**
 
 - **Web search:** it searches when an answer needs current facts, and lists its sources in the chat. A searched question makes at least three Claude requests plus a fee per search (about $0.01 each).
@@ -86,7 +88,7 @@ Open the Worker's address in a browser for the dashboard (it asks for the `ROBOT
 - **Hands-free:** say "Axiom" and then your request. While it is on, your browser's speech service receives everything the microphone hears; only requests that start with its name (or follow it within 8 seconds) go to Claude. "Axiom, freeze" stops the simulated body without a Claude request.
 - **Briefing:** the day, the weather, what is due and what to do first.
 
-All routes except `/` and `/health` need `Authorization: Bearer <ROBOT_TOKEN>`.
+All routes except `/`, `/health`, the app manifest and its icons need `Authorization: Bearer <ROBOT_TOKEN>`.
 
 - `POST /think` with `{"event": {"type": "heard"|"saw"|"idle"|"system", "text": "..."}, "body": {"estop": false}}` returns `{thought, say, mood, actions, tasks, sources, ...}`
 - `GET /memory` shows what it remembers. `DELETE /memory` wipes it. `POST /memory/forget` with `{"fact": "..."}` removes one fact.
