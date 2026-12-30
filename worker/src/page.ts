@@ -909,7 +909,7 @@ ${WORK_HTML}
         await deskReply(r);
         if (!held) perform(r.actions || []);
         if (r.say) await speak(r.say, mine, r.sources);
-        else if (r.failed) say("error", "No answer (" + r.failed + ").");
+        else if (r.failed) say("error", "No answer: " + r.failed + ".");
         else if (kind !== "idle") say("silent", (r.did || []).length ? "Done." : "It stays silent.");
       }
     } catch (e) {
@@ -932,7 +932,7 @@ ${WORK_HTML}
     showTasks(m.tasks);
     facts = m.facts || [];
     showFacts(facts);
-    make("div", "note", "Its thoughts appear here after each reply.", $("thoughts"));
+    make("div", "note", "Its remarks appear here after each reply.", $("thoughts"));
     (m.recent || []).forEach(function (r) {
       var lead = "Someone said to you: ", heard = r.kind ? r.kind === "heard" && r.text
         : r.event.indexOf(lead) === 0 && r.event.slice(lead.length + 1, -1);

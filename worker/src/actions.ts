@@ -29,9 +29,11 @@ export interface Action {
 export const REPLY_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["thought", "say", "mood", "actions", "remember", "search", "commands"],
+  required: ["aside", "say", "mood", "actions", "remember", "search", "commands"],
   properties: {
-    thought: { type: "string" },
+    // A remark, not reasoning: requests that ask for the model's reasoning in
+    // the reply get blocked (stop_details.category "reasoning_extraction").
+    aside: { type: "string" },
     say: { type: "string" },
     mood: { type: "string", enum: [...MOODS] },
     actions: {

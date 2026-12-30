@@ -8,7 +8,7 @@ autonomy:
   idle_chance_per_check: 0.02   # checked twice a second; 0.02 = roughly once every 25 s after that
 
 debug:
-  show_thoughts: true           # print its private "thought" to the console
+  show_thoughts: true           # print its unspoken remark to the console
 
 voice:
   rate: 140                     # slower = more menacing

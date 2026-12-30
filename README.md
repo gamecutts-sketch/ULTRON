@@ -14,7 +14,7 @@ The brain for a home-built humanoid robot. The in-character AI is **AXIOM**, an 
 - **It acts unprompted.** After a quiet spell, the robot sends an `idle` event. The AI decides whether to say something, look around or stay still.
 - **It remembers.** Mood, recent moments and long-term facts (names, events) are stored in Cloudflare KV, so they survive restarts.
 - **It gets things done.** It looks things up on the web, keeps a task list, speaks reminders and gives briefings.
-- **It has an inner voice.** Each reply includes a private `thought`, printed on the console for you, never spoken.
+- **It has an inner voice.** Each reply includes a short in-character remark (`thought` in the API), shown in the Mind panel and on the robot's console, never spoken. It is not the model's real reasoning: asking for that in a reply gets requests blocked.
 
 Under the hood this is a language model (Claude) called in a loop with memory. It's convincing, but it isn't conscious.
 

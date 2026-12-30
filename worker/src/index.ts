@@ -88,6 +88,18 @@ function changeTask(memory: Memory, op: string, id: unknown) {
   else memory.tasks = tasks.map((t) => (t.id === id ? { ...t, done: op === "done" } : t));
 }
 
+/** Why there is no reply, in words for the dashboard. */
+function whyStopped(response: any): string {
+  if (response.stop_reason === "refusal") {
+    const category = clean(response.stop_details?.category, 60);
+    return category
+      ? `Claude's safety check blocked this message (category: ${category}). Try wording it differently`
+      : "Claude declined to answer this message. Try wording it differently";
+  }
+  if (response.stop_reason === "max_tokens") return "the answer was too long to finish. Ask for a smaller piece";
+  return `the reply came back unusable (${response.stop_reason}). Send it again`;
+}
+
 /** Look something up on the web. Returns plain findings plus the pages they came from. */
 async function research(client: Anthropic, query: string, now: string, env: Env) {
   const messages: any[] = [{ role: "user", content: `Local time: ${now}\n\nLook this up: ${query}` }];
@@ -112,6 +124,7 @@ async function research(client: Anthropic, query: string, now: string, env: Env)
       findings += block.text;
       for (const c of block.citations ?? []) if (c.url) sources.set(c.url, c.title || c.url);
     }
+    if (res.stop_reason === "refusal") findings = `The search was stopped: ${whyStopped(res)}. Tell your makers that.`;
     if (res.stop_reason !== "pause_turn") break;
     messages.push({ role: "assistant", content: res.content });
   }
@@ -151,7 +164,7 @@ async function think(req: ThinkRequest, env: Env) {
     .join("\n\n");
 
   // One in-character reply. Returns null, with the reason, if there is none.
-  const ask = async (content: string): Promise<{ parsed: any; reason: string }> => {
+  const ask = async (content: string, again = true): Promise<{ parsed: any; reason: string }> => {
     const response: any = await client.beta.messages.create({
       model: env.MODEL || "claude-opus-5-6",
       max_tokens: 16000,
@@ -165,8 +178,9 @@ async function think(req: ThinkRequest, env: Env) {
       messages: [{ role: "user", content }],
     } as any);
     calls.push({ model: response.model, usage: response.usage });
-    // refusal, schema_enforcement_failed, max_tokens... stay quiet and still.
-    if (response.stop_reason !== "end_turn") return { parsed: null, reason: `no reply: ${response.stop_reason}` };
+    // A malformed reply is worth one more try; a refusal is not.
+    if (response.stop_reason === "schema_enforcement_failed" && again) return ask(content, false);
+    if (response.stop_reason !== "end_turn") return { parsed: null, reason: whyStopped(response) };
     const text = response.content.find((b: any) => b.type === "text")?.text ?? "";
     try {
       return { parsed: JSON.parse(text), reason: "" };
@@ -246,7 +260,7 @@ async function think(req: ThinkRequest, env: Env) {
   await env.MEMORY.put(MEMORY_KEY, JSON.stringify(fresh));
 
   return {
-    name: AI_NAME, thought: String(parsed.thought ?? ""), say, mood, actions,
+    name: AI_NAME, thought: clean(parsed.aside, 500), say, mood, actions,
     remembered: remember, tasks: fresh.tasks ?? [], did, panel, project: work?.project ?? null, wrote: work?.wrote ?? [], searched, sources, searches, calls,
   };
 }
